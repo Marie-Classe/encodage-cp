@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encodage CP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Dumont';src:url('dumont.otf') format('opentype');font-display:block}
+/* Cahier Seyès : papier réglé bleu, marge rouge, voyelles rouges et consonnes bleues.
+   Mise en page : une colonne centrée, feuille réglée au milieu, clavier de graphèmes dessous. */
+:root{
+  --paper:#fbfcff; --card:#ffffff; --ink:#1b2150; --muted:#59628f;
+  --line:#d3dbf6; --line-strong:#aab9ef; --margin:#e0554b;
+  --vowel:#c8312f; --vowel-bg:#fde9e7; --cons:#2748b8; --cons-bg:#e7edff;
+  --ok:#1b8a52; --ok-bg:#dff4e7; --bad:#c42b2b; --bad-bg:#fde8e8; --hl:#ffd84a;
+  --hand:'Dumont','Segoe Print','Bradley Hand',cursive;--u:clamp(14px,4vw,22px);--F:calc(var(--u)*3.145);
+  --ui:'Andika','Trebuchet MS','Verdana',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#11153a; --card:#1a1f4d; --ink:#e9ecff; --muted:#a0a9de;
+    --line:#252d6a; --line-strong:#3a479a; --margin:#ff7468;
+    --vowel:#ff8d84; --vowel-bg:#3b2036; --cons:#93abff; --cons-bg:#1f2860;
+    --ok:#62d897; --ok-bg:#153a2b; --bad:#ff8080; --bad-bg:#401f2b; --hl:#e7c53a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#11153a; --card:#1a1f4d; --ink:#e9ecff; --muted:#a0a9de;
+  --line:#252d6a; --line-strong:#3a479a; --margin:#ff7468;
+  --vowel:#ff8d84; --vowel-bg:#3b2036; --cons:#93abff; --cons-bg:#1f2860;
+  --ok:#62d897; --ok-bg:#153a2b; --bad:#ff8080; --bad-bg:#401f2b; --hl:#e7c53a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--ui);font-size:18px;line-height:1.35;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+#app{max-width:760px;margin:0 auto;padding:16px 16px 40px}
+h1{font-family:var(--hand);font-weight:400;font-size:clamp(34px,8vw,52px);line-height:1.15;margin:8px 0 2px}
+h1 .cur{background:linear-gradient(transparent 62%,var(--hl) 62%);padding:0 6px}
+.sub{margin:0 0 18px;color:var(--muted)}
+.seg{display:inline-flex;border:2px solid var(--cons);border-radius:12px;overflow:hidden;margin-bottom:18px}
+.seg button{border:0;background:transparent;padding:10px 16px;color:var(--cons);font-weight:700}
+.seg button.on{background:var(--cons);color:var(--paper)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.wk{position:relative;text-align:left;background:var(--card);border:2px solid var(--line-strong);border-radius:14px;padding:10px 12px 12px;min-height:92px;display:flex;flex-direction:column;gap:2px}
+.wk:hover{border-color:var(--cons)}
+.wk b{font-family:var(--hand);font-weight:400;font-size:28px;line-height:1.1;color:var(--margin)}
+.wk span{font-size:15px;color:var(--ink)}
+.wk .pips{display:flex;gap:4px;margin-top:auto;padding-top:6px}
+.pip{width:10px;height:10px;border-radius:50%;border:2px solid var(--line-strong)}
+.pip.on{background:var(--ok);border-color:var(--ok)}
+.bar{display:flex;align-items:center;gap:10px;margin:4px 0 14px;flex-wrap:wrap}
+.back{border:2px solid var(--line-strong);background:var(--card);border-radius:12px;padding:8px 14px;font-weight:700}
+.title{font-family:var(--hand);font-size:24px;margin:0;flex:1;min-width:0}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dot{width:28px;height:28px;border-radius:50%;border:3px solid var(--line-strong);background:var(--card);padding:0}
+.dot.now{background:var(--hl);border-color:var(--ink)}
+.dot.ok{background:var(--ok);border-color:var(--ok)}
+.dot.ko{background:var(--bad);border-color:var(--bad)}
+.menu{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.act{background:var(--card);border:2px solid var(--line-strong);border-radius:16px;padding:16px;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:110px}
+.act:hover:not(:disabled){border-color:var(--cons)}
+.act:disabled{opacity:.5;cursor:not-allowed}
+.act b{font-size:22px}
+.act small{color:var(--muted);font-size:15px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.tool{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:30px;min-width:68px;border:2px solid var(--cons);background:var(--cons-bg);color:var(--cons);border-radius:14px;padding:12px 18px;font-weight:700;min-height:52px}
+.tools .sep{width:8px}
+.tool.sm{font-size:22px;min-width:52px;min-height:48px;padding:8px 12px}
+.tool.on{background:var(--hl);color:#2b2500;border-color:var(--ink)}
+.tool.big{background:var(--cons);color:var(--paper)}
+.model{margin:0 0 10px;padding:6px 14px;border-radius:10px;background:var(--hl);color:#2b2500;font-family:var(--hand);font-size:var(--F);line-height:1.6}
+.paper{position:relative;border-left:4px solid var(--margin);border-radius:6px;padding:0 14px 0 18px;min-height:calc(var(--u)*8);background-color:var(--card);
+  background-image:
+   repeating-linear-gradient(to bottom,transparent 0 calc(var(--u)*4 - 2px),var(--line-strong) calc(var(--u)*4 - 2px) calc(var(--u)*4)),
+   repeating-linear-gradient(to bottom,transparent 0 calc(var(--u) - 1px),var(--line) calc(var(--u) - 1px) var(--u)),
+   repeating-linear-gradient(to right,transparent 0 calc(var(--u)*4 - 1px),var(--line) calc(var(--u)*4 - 1px) calc(var(--u)*4));
+  box-shadow:0 1px 0 var(--line-strong),0 0 0 1px var(--line)}
+.ans,.model,.cmp,.title,h1,.big,.chip,.wk b{font-feature-settings:"calt" 1,"liga" 1;font-variant-ligatures:common-ligatures contextual}
+.ans{font-family:var(--hand);font-size:var(--F);line-height:calc(var(--u)*8);min-height:calc(var(--u)*8);position:relative;top:calc(var(--F)*-.2705 - 1px);white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;color:var(--ink)}
+.ans.look{color:var(--cons)}
+.rc{border-radius:6px;padding:0 1px}
+.rc-mpb{background:rgba(255,160,40,.45)}
+.rc-dbl{background:rgba(160,90,220,.35);text-decoration:underline double;text-underline-offset:.12em}
+.rc-e{background:rgba(220,60,60,.35)}
+.rc-fem{background:rgba(240,110,180,.4)}
+.rc-plu{background:rgba(60,140,240,.35)}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;font-size:16px}
+.legend span{padding:2px 10px;border-radius:999px;color:var(--ink)}
+.aidebar .sep{flex:1}
+.aidebar{display:flex;gap:8px;align-items:center;margin:0 0 10px}
+.dsh{display:inline-block;width:calc(var(--F)*.34);height:0;border-bottom:calc(var(--u)*.35 + 2px) solid var(--cons);margin:0 calc(var(--F)*.04);opacity:.75}
+.dsh.gap{border-bottom-color:transparent;width:calc(var(--F)*.3)}
+.dsh.ap{border:0;width:auto;height:auto;color:var(--cons);opacity:.9}
+.etiq{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.eti{display:inline-flex;align-items:center;justify-content:center;min-height:calc(var(--F)*1.1);padding:0 10px;border:3px solid var(--cons);border-radius:12px;background:transparent;font-family:var(--hand);font-size:var(--F);line-height:1;color:var(--ink);font-feature-settings:"calt" 1,"liga" 1}
+.caret{display:inline-block;width:3px;height:calc(var(--u)*3);background:var(--margin);vertical-align:calc(var(--u)*-.5);margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.caret{animation:none}}
+.fb{margin:12px 0;padding:12px 14px;border-radius:12px;font-size:19px}
+.fb.ok{background:var(--ok-bg);color:var(--ok);font-weight:700}
+.fb.retry{background:var(--bad-bg);color:var(--ink)}
+.fb.fail{background:var(--bad-bg);color:var(--ink)}
+.fb .cmp{font-family:var(--hand);font-size:var(--F);line-height:1.7;white-space:pre-wrap;margin:6px 0}
+.fb .cmp.good{color:var(--ok)}
+.fb small{display:block;color:var(--muted);font-size:16px}
+.miss{display:inline-block;width:.7em;border-bottom:4px solid var(--bad);text-decoration:none}
+.extra{color:var(--bad);text-decoration:line-through}
+.kb{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.key{min-width:48px;min-height:52px;padding:6px 10px;border-radius:12px;border:2px solid transparent;font-family:var(--ui);font-size:24px;font-weight:700}
+.key.v{background:var(--vowel-bg);color:var(--vowel);border-color:var(--vowel)}
+.key.c{background:var(--cons-bg);color:var(--cons);border-color:var(--cons)}
+.key.g{border-style:dashed;border-width:2px;font-size:22px;padding:6px 12px}
+.key.v.g,.key.c.g{border-style:dashed}
+.key.fn{background:var(--card);color:var(--ink);border-color:var(--line-strong);font-size:20px}
+.key.fn.on{background:var(--hl);color:#2b2500;border-color:var(--ink)}
+.key.go{background:var(--ok);color:#fff;border-color:var(--ok);flex:1;min-width:120px;font-size:22px}
+.key.go:disabled{opacity:.5}
+.key.wide{flex:1;min-width:110px}
+.end{text-align:center;padding:10px 0}
+.stars{font-size:48px;letter-spacing:6px;color:var(--hl);text-shadow:0 0 0 var(--ink),1px 1px 0 var(--ink)}
+.big{font-family:var(--hand);font-size:32px;margin:6px 0}
+.list{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}
+.chip{font-family:var(--hand);font-size:22px;padding:4px 12px;border-radius:999px;border:2px solid var(--bad);background:var(--bad-bg)}
+.chip.ok{border-color:var(--ok);background:var(--ok-bg)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+.note{color:var(--muted);font-size:15px;margin-top:20px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const WEEKS = [{"n": 1, "sons": "i, é, l", "syll": ["li", "lé", "il", "él", "lil", "lilé", "éli", "lili"], "mots": ["il", "Lili", "Éli"], "phrases": [], "coeur": []}, {"n": 2, "sons": "e, u, a", "syll": ["la", "le", "lu", "lé", "li", "ul", "al", "ali", "élu"], "mots": ["la", "le", "lu", "lue", "élu", "Ali", "Léa", "Lulu"], "phrases": ["Léa a lu.", "Lulu a élu Ali.", "Ali a lu : lalala !"], "coeur": []}, {"n": 3, "sons": "o, s", "syll": ["so", "os", "sa", "si", "su", "sé", "sol", "lo", "ol", "solo", "salé", "silo"], "mots": ["os", "sol", "sole", "solo", "silo", "sale", "salé", "sali", "Lola", "Léo"], "phrases": ["Léo a sali la sole.", "Lola a salé le silo.", "La sole a sali Léo !"], "coeur": []}, {"n": 4, "sons": "r, t", "syll": ["ra", "ri", "ro", "ru", "re", "ta", "ti", "to", "tu", "té", "ar", "ur", "or", "ir"], "mots": ["rue", "rire", "lire", "tire", "rare", "tarte", "tortue", "tutu", "artiste", "sorti", "sur"], "phrases": ["La tortue est sur la tarte.", "Rita a sali la rue.", "Le tutu est sur la tortue !"], "coeur": ["est"]}, {"n": 5, "sons": "c, ch - h", "syll": ["ca", "co", "cu", "ac", "oc", "uc", "cha", "che", "chi", "cho", "chu", "ach", "ich", "ha", "ho", "hu"], "mots": ["cure", "coco", "cacao", "carte", "sac", "lac", "Luc", "chute", "ruche", "roche", "riche", "hache", "chacal", "arche", "chic"], "phrases": ["Le chacal est sur la roche.", "Luc a salé la ruche.", "La tortue a coché la carte.", "Ha ha ! Léa a ri sur la roche."], "coeur": ["et"]}, {"n": 6, "sons": "n, m", "syll": ["na", "ne", "ni", "no", "nu", "ma", "me", "mi", "mo", "mu", "numa", "mino"], "mots": ["une", "nu", "mur", "mule", "mine", "lune", "lama", "moto", "tomate", "animal", "amie", "Nina", "mimé", "statue", "nature", "minute"], "phrases": ["Nina a une tomate.", "Le lama est sur le mur.", "Une tortue a mimé la lune.", "Une mule a mimé une statue !"], "coeur": []}, {"n": 7, "sons": "f, d, ê - è", "syll": ["fa", "fi", "fu", "fé", "da", "di", "do", "du", "dé", "fê", "mè", "rè"], "mots": ["fée", "fil", "fini", "farine", "fumée", "dame", "dune", "dodo", "domino", "salade", "sardine", "idée", "modèle", "fidèle", "défilé", "tête", "fête", "même", "mère", "café", "défi"], "phrases": ["Dora a une tête de tortue.", "Elle a une tête de tomate.", "Une sardine a mimé la fée.", "Le lama est même sur la dune !"], "coeur": ["elle"]}, {"n": 8, "sons": "v, ou, p", "syll": ["va", "vi", "vo", "vu", "ou", "pa", "pi", "po", "pu", "pou", "tou", "lou", "vou", "sou", "mou", "chou"], "mots": ["vélo", "vite", "vide", "avale", "volé", "vidéo", "route", "roule", "poule", "soupe", "pipe", "papa", "pirate", "épée", "tulipe", "pédale", "poupée", "mouche", "douche", "chou", "pour"], "phrases": ["La poule roule à vélo.", "Le pirate a une pipe et une épée.", "Le chou a vu la mouche.", "La poule a une tulipe sur la tête."], "coeur": ["à", "avec"]}, {"n": 9, "sons": "an, j, g / gu", "syll": ["an", "tan", "san", "lan", "man", "ran", "fan", "pan", "chan", "ja", "jo", "ju", "jou", "ga", "go", "gu", "gue", "gui", "gan"], "mots": ["panda", "danse", "tante", "mante", "manche", "chante", "canari", "ananas", "sandale", "mandarine", "dimanche", "joli", "jupe", "judo", "jour", "joujou", "Julie", "gare", "garde", "gala", "gourde", "guêpe", "guitare", "légume", "figue", "guirlande"], "phrases": ["Le panda chante dans la douche.", "La guêpe danse sur la guitare.", "L'ananas a une jolie jupe.", "Le panda a avalé la guitare !"], "coeur": ["dans"]}, {"n": 10, "sons": "on, b, z", "syll": ["on", "bon", "ton", "son", "mon", "lon", "ron", "con", "fon", "ba", "bi", "bo", "bu", "bou", "za", "zo", "zu", "zé", "zi", "zou"], "mots": ["non", "bon", "mon", "melon", "cochon", "mouton", "savon", "salon", "pantalon", "bourdon", "bouchon", "bébé", "bol", "robe", "barbu", "tuba", "zébu", "zéro", "zone", "zut", "zigzag", "onze", "monde", "ronde"], "phrases": ["Le zébu roule à vélo avec le cochon.", "Le bourdon a bu la soupe de Léon.", "Zoé a lavé le melon avec son savon.", "Le cochon a lavé son pantalon."], "coeur": ["bonbon"]}, {"n": 11, "sons": "oi", "syll": ["oi", "moi", "toi", "roi", "loi", "soi", "voi", "boi", "poi", "noi", "foi", "doi", "coi", "choi"], "mots": ["moi", "toi", "roi", "loi", "oie", "joie", "noir", "soir", "voir", "boire", "poire", "étoile", "toile", "voile", "miroir", "armoire", "mouchoir", "couloir", "histoire", "foie"], "phrases": ["Le roi a une étoile sur la tête.", "L'oie a avalé le mouchoir du roi.", "Zoé a vu la tortue dans le miroir.", "Léon a vêtu le mouton d'une robe noire."], "coeur": ["voilà"]}, {"n": 12, "sons": "au - eau, je révise", "syll": ["au", "eau", "sau", "tau", "pau", "jau", "mau", "beau", "peau", "seau", "veau", "cau", "chau", "rau", "lau"], "mots": ["auto", "Paul", "saute", "sauvé", "taupe", "saumon", "jaune", "gauche", "épaule", "beau", "peau", "seau", "veau", "bateau", "chapeau", "manteau", "cadeau", "radeau", "chameau", "taureau", "moineau", "bureau"], "phrases": ["Le chameau a sauté sur le bateau.", "Le taureau a avalé le chapeau de Paul.", "Le saumon saute sur le radeau.", "La taupe a volé le cadeau de Pauline.", "Le veau a lavé son manteau dans l'eau.", "Lui aussi a sauté sur le radeau !"], "coeur": ["aussi", "lui"]}, {"n": 13, "sons": "c ç, y, s", "syll": ["ce", "ci", "cé", "ça", "ço", "çu", "sy", "ty", "py", "my", "osa", "isé", "usé", "ose"], "mots": ["cela", "cerise", "cinéma", "cire", "face", "sauce", "pouce", "puce", "garçon", "leçon", "maçon", "caleçon", "balançoire", "cigale", "stylo", "pyjama", "rose", "vase", "fusée", "poison", "oiseau", "tisane", "mimosa"], "phrases": ["Il y a une licorne dans le salon.", "Le garçon a une cerise sur la tête.", "Le pirate a son pyjama et son chapeau.", "Le maçon a lavé son caleçon dans l'eau."], "coeur": ["il y a", "toujours"]}, {"n": 14, "sons": "q - k, br, bl", "syll": ["qui", "que", "qué", "ka", "ko", "ki", "ké", "ku", "bra", "bre", "bri", "bro", "bru", "bla", "ble", "bli", "blo", "blé"], "mots": ["que", "qui", "ski", "kilo", "koala", "kaki", "képi", "karaté", "kangourou", "masque", "casque", "disque", "cirque", "moustique", "brave", "bravo", "brune", "brocoli", "arbre", "zèbre", "cobra", "sabre", "branche", "blé", "blouse", "table", "sable", "cartable"], "phrases": ["Le koala saute sur la branche de l'arbre.", "Le kangourou a son casque et son masque.", "Le cobra a avalé le képi du pirate.", "Le moustique a une blouse blanche et une toque.", "Qui a volé le brocoli de Zoé ?"], "coeur": ["quand", "quoi"]}, {"n": 15, "sons": "ge, ai, ph", "syll": ["ge", "gi", "gé", "lai", "mai", "pai", "rai", "sai", "tai", "fai", "chai", "pha", "phe", "phi", "pho", "phu"], "mots": ["rouge", "page", "cage", "nage", "image", "nuage", "orage", "mange", "orange", "girafe", "bougie", "magie", "pigeon", "maison", "semaine", "laine", "balai", "chaise", "fontaine", "phare", "photo", "phoque", "téléphone", "Sophie", "aile"], "phrases": ["Le phoque mange une orange.", "La girafe a sauté sur la chaise.", "Le pigeon a mangé la photo de Sophie.", "Il y a une girafe dans la maison de Sophie !", "Le phoque n'a jamais mangé d'orange."], "coeur": ["jamais", "mais"]}, {"n": 16, "sons": "gn, in", "syll": ["gna", "gne", "gni", "gno", "gnu", "in", "pin", "lin", "vin", "fin", "sin", "tin", "rin", "din", "min", "chin"], "mots": ["vigne", "ligne", "signe", "gagne", "cygne", "agneau", "montagne", "baignoire", "araignée", "lapin", "matin", "jardin", "moulin", "voisin", "cousin", "magasin", "lutin", "dindon", "dauphin", "singe", "linge", "pinceau", "sapin"], "phrases": ["Le singe a lavé son linge dans la baignoire.", "L'araignée a gagné une bagnole.", "Le dauphin a mangé le pinceau de Léon.", "Le cygne a vu le dindon dans le miroir.", "Le lutin danse dans le jardin."], "coeur": ["cinq"]}, {"n": 17, "sons": "ett, es", "syll": ["ette", "bette", "cette", "dette", "lette", "mette", "nette", "rette", "sette", "les", "des", "mes", "tes", "ses", "ces"], "mots": ["chouette", "raquette", "baguette", "lunette", "fourchette", "casquette", "omelette", "cachette", "toilette", "cuvette", "palette", "cette", "les", "des", "mes", "tes", "ses", "ces"], "phrases": ["La chouette a des lunettes et une casquette.", "Le cochon a lavé ses lunettes dans la baignoire.", "Le dindon a mangé les omelettes de Sophie.", "Il y a des baguettes dans la cachette de Léo."], "coeur": ["chez"]}, {"n": 18, "sons": "es, je révise", "syll": ["es", "les", "des", "ces", "robes", "lunes", "rues", "tartes", "poules"], "mots": ["robes", "lunes", "tortues", "tartes", "poules", "girafes", "cerises", "fusées", "pirates", "sardines", "tu es"], "phrases": ["Le pirate a lavé ses robes dans la fontaine.", "La girafe a des cerises sur les lunettes.", "Tu es une licorne avec des ailes rouges !", "Le dauphin a avalé les fusées de Léo.", "Dans la maison de Zoé, il y a des tortues, des phoques et des pirates !"], "coeur": ["sept", "huit"]}, {"n": 19, "sons": "eu - œu, x, w", "syll": ["eu", "peu", "feu", "leu", "meu", "seu", "deu", "jeu", "ax", "ex", "ix", "ox", "ux", "wa", "we", "wi", "wo"], "mots": ["peu", "feu", "bleu", "jeu", "jeudi", "heure", "fleur", "leur", "neuf", "œuf", "bœuf", "cœur", "sœur", "chanteur", "taxi", "box", "fixe", "six", "dix", "wagon", "kiwi", "wapiti"], "phrases": ["Le kiwi a mangé l'œuf de la poule.", "Le taxi bleu a sauté sur le wagon.", "Le bœuf a mal au cœur.", "Ma sœur a vu trois tortues bleues.", "Le dragon a avalé quatre wagons !"], "coeur": ["deux", "trois", "quatre"]}, {"n": 20, "sons": "oin, ain, ill", "syll": ["oin", "loin", "coin", "foin", "soin", "ain", "pain", "main", "train", "bain", "ill", "fille", "bille", "quille"], "mots": ["loin", "coin", "soin", "pain", "main", "train", "bain", "demain", "Alain", "fille", "famille", "bille", "chenille", "gorille", "coquille", "vanille", "grille"], "phrases": ["Le gorille a mangé le pain de la fille.", "La chenille est dans le train.", "Le papillon a lavé la main du gorille.", "Demain, la tortue ira au coin de la ville.", "Alain a une coquille sur la tête."], "coeur": ["ville", "mille"]}, {"n": 21, "sons": "ien, tion - ti, ouil", "syll": ["ien", "bien", "rien", "chien", "tien", "mien", "tion", "ation", "otion", "ution", "ouil", "ouille", "fouille", "nouille", "mouille"], "mots": ["chien", "bien", "rien", "musicien", "magicien", "martien", "lion", "piano", "radio", "nation", "natation", "station", "potion", "fouille", "nouille", "grenouille", "citrouille", "bouillon", "mouillé", "brouillon"], "phrases": ["Le magicien a bu la potion de la grenouille.", "Le martien a mangé la citrouille.", "Le chien joue du piano.", "Le lion a mouillé la radio.", "La grenouille a gagné à la natation."], "coeur": ["homme"]}, {"n": 22, "sons": "aill, euil", "syll": ["aill", "paille", "taille", "maille", "baille", "caille", "faille", "euil", "feuil", "seuil", "deuil"], "mots": ["paille", "taille", "médaille", "bataille", "muraille", "volaille", "canaille", "feuille", "écureuil", "fauteuil", "chevreuil", "seuil"], "phrases": ["L'écureuil a gagné une médaille.", "Le chevreuil a sauté sur le fauteuil.", "La poule a mangé la paille du lapin.", "L'écureuil a faim : il a avalé la feuille de la salade !", "Le chien a l'œil rouge."], "coeur": ["œil", "faim"]}, {"n": 23, "sons": "y, les lettres muettes", "syll": ["ya", "yo", "yeu", "ay", "oy", "ayon", "oyeu"], "mots": ["yoyo", "yoga", "yéti", "crayon", "rayon", "voyage", "joyeux", "gris", "grise", "petit", "petite", "grand", "grande", "lourd", "lourde", "renard", "renarde", "loup", "louve", "chat", "chaton"], "phrases": ["Le petit renard a des lunettes grises.", "Le grand loup joue du yoyo.", "Le chat a mangé le chocolat de Yanis.", "Le canard a vu le yéti avec des lunettes.", "Le yéti a vingt doigts et des yeux jaunes."], "coeur": ["temps", "vingt", "doigt", "yeux"]}, {"n": 24, "sons": "enn - emm, ch", "syll": ["enne", "emme", "tenne", "benne", "renne", "flemme", "cho", "chœ", "chor"], "mots": ["antenne", "renne", "tennis", "flemme", "femme", "chorale", "orchestre", "chœur", "écho"], "phrases": ["Le renne a une antenne sur la tête.", "Le koala joue au tennis avec le renne.", "Le dragon chante dans la chorale.", "Le pirate a la flemme de lire."], "coeur": ["femme"]}, {"n": 25, "sons": "sc, un", "syll": ["sca", "sco", "scu", "sci", "scé", "un", "brun", "lun", "chacun"], "mots": ["scie", "scène", "piscine", "un", "brun", "lundi", "chacun"], "phrases": ["Un koala brun nage dans la piscine.", "Un lutin brun a une scie.", "Lundi, un dragon a sauté dans la piscine !", "Sur la scène, un chien joue du piano."], "coeur": ["un"]}];
+const VOW='aeiouyéèêàœ';
+const TILES=[['ch',5,'c'],['ou',8,'v'],['an',9,'v'],['gu',9,'c'],['on',10,'v'],['oi',11,'v'],['au',12,'v'],['eau',12,'v'],['qu',14,'c'],['br',14,'c'],['bl',14,'c'],['ge',15,'c'],['ai',15,'v'],['ph',15,'c'],['gn',16,'c'],['in',16,'v'],['ett',17,'c'],['es',17,'v'],['eu',19,'v'],['œu',19,'v'],['oin',20,'v'],['ain',20,'v'],['ill',20,'c'],['ien',21,'v'],['tion',21,'c'],['ouil',21,'c'],['aill',22,'c'],['euil',22,'c'],['enn',24,'c'],['emm',24,'c'],['sc',25,'c'],['un',25,'v']];
+const KINDS={
+  syll:{label:'Syllabes',desc:'J’écoute une syllabe et je l’écris.',count:8},
+  mots:{label:'Mots',desc:'J’écoute un mot et je l’écris.',count:8},
+  phrases:{label:'Phrases',desc:'J’écoute une phrase et je l’écris.',count:5},
+  coeur:{label:'Mots à apprendre par cœur',desc:'Je regarde, je cache, j’écris.',count:6}
+};
+const KEYMAP={syll:'syll',mots:'mots',phrases:'phrases',coeur:'coeur'};
+const S={code:true,aide:0,chunks:1,screen:'home',scope:'week',week:1,kind:'syll',items:[],i:0,ans:'',maj:false,tries:0,fb:null,locked:false,phase:'write',reveal:false,results:[],tts:true};
+let best={};
+try{best=JSON.parse(localStorage.getItem('encodage-cp-v1')||'{}')||{};}catch(e){best={};}
+function saveBest(){try{localStorage.setItem('encodage-cp-v1',JSON.stringify(best));}catch(e){}}
+
+/* ---------- voix ---------- */
+let voice=null;
+function pickVoice(){
+  try{
+    const vs=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang));
+    const soft=/(denise|vivienne|eloise|élodie|elodie|am[ée]lie|audrey|julie|hortense|marie|aurelie|aurélie|google fran|siri|natural|neural)/i;
+    const score=v=>(soft.test(v.name)?4:0)+(/natural|neural|online/i.test(v.name)?3:0)+(/^fr[-_]FR/i.test(v.lang)?2:0)+(/male(?!.*female)|thomas|paul|henri|claude|mathieu|remy|rémy/i.test(v.name)?-5:0);
+    voice=vs.sort((a,b)=>score(b)-score(a))[0]||null;
+  }catch(e){voice=null;}
+}
+if('speechSynthesis' in window){pickVoice();try{speechSynthesis.onvoiceschanged=pickVoice;}catch(e){}}else{S.tts=false;}
+function say(text,rate){
+  if(!S.tts)return;
+  clearTimeout(seqTimer);
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(dictPunct(text));
+    u.lang='fr-FR';if(voice)u.voice=voice;u.rate=rate||0.7;u.pitch=1.05;u.volume=0.95;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+function dictPunct(s){
+  if(S.kind!=='phrases')return s;
+  return s.replace(/\.\.\./g,' points de suspension ').replace(/\?/g,' point d\u2019interrogation ').replace(/!/g,' point d\u2019exclamation ').replace(/;/g,' point-virgule ').replace(/:/g,' deux points ').replace(/,/g,' virgule ').replace(/\./g,' point ').replace(/\s+/g,' ').trim();
+}
+function chunkList(txt,n){
+  const w=txt.split(/\s+/).filter(Boolean);
+  n=Math.min(n,w.length);const out=[];let k=0;
+  for(let i=0;i<n;i++){const sz=Math.ceil((w.length-k)/(n-i));out.push(w.slice(k,k+sz).join(' '));k+=sz;}
+  return out;
+}
+const PLU_DET=['les','des','mes','tes','ses','ces','aux'],FEM_DET=['une','la','ma','ta','sa','cette','elle'];
+const RULES={mpb:['m devant p ou b','rc-mpb'],dbl:['lettres doubles','rc-dbl'],e:['e final','rc-e'],fem:['e du féminin','rc-fem'],plu:['s du pluriel','rc-plu']};
+function ruleMarks(txt){
+  const ch=[...txt],cls=ch.map(()=>null),used=new Set();
+  const re=/[\p{L}'\u2019]+/gu;let m,prev='';
+  const idx=[];let pos=0;
+  // positions en caractères (code points)
+  let off=0;const parts=txt.split(/([\p{L}'\u2019]+)/u);
+  parts.forEach((s,k)=>{
+    const len=[...s].length;
+    if(k%2===1){
+      const w=s.toLowerCase(),L=[...w];
+      for(let i=0;i<L.length-1;i++){
+        if(L[i]==='m'&&(L[i+1]==='p'||L[i+1]==='b')){cls[off+i]=cls[off+i+1]='mpb';used.add('mpb');}
+        else if(L[i]===L[i+1]&&/\p{L}/u.test(L[i])&&!cls[off+i]){cls[off+i]=cls[off+i+1]='dbl';used.add('dbl');}
+      }
+      const last=L.length-1;
+      if(L.length>2&&L[last]==='e'&&!cls[off+last]){
+        const k2=FEM_DET.includes(prev);cls[off+last]=k2?'fem':'e';used.add(k2?'fem':'e');
+      }
+      if(L.length>2&&L[last]==='s'&&PLU_DET.includes(prev)&&!cls[off+last]){cls[off+last]='plu';used.add('plu');}
+      prev=w;
+    }
+    off+=len;
+  });
+  return {ch,cls,used};
+}
+function codeHtml(txt){
+  if(!S.code)return esc(txt);
+  const {ch,cls}=ruleMarks(txt);let h='';
+  ch.forEach((c,i)=>{h+=cls[i]?'<span class="rc '+RULES[cls[i]][1]+'">'+esc(c)+'</span>':esc(c);});
+  return h;
+}
+function legend(txt){
+  if(!S.code)return '';
+  const {used}=ruleMarks(txt);if(!used.size)return '';
+  return '<div class="legend">'+[...used].map(k=>'<span class="rc '+RULES[k][1]+'">'+RULES[k][0]+'</span>').join('')+'</div>';
+}
+function dashes(target){
+  const n=[...S.ans].length;if(n>[...target].length)return '';
+  return [...target].slice(n).map(c=>/\p{L}/u.test(c)?'<i class="dsh"></i>':c===' '?'<i class="dsh gap"></i>':/['\u2019]/.test(c)?'<i class="dsh ap">\u0027</i>':'').join('');
+}
+function etiquettes(target){
+  const words=target.replace(/[.!?,:;]+/g,'').split(/\s+/).filter(Boolean);
+  const typed=S.ans.split(' ');
+  return '<div class="etiq" aria-hidden="true">'+words.map((w,i)=>'<span class="eti" style="min-width:calc(var(--F)*'+(0.45*Math.max(2,[...w].length)).toFixed(2)+')">'+esc(typed[i]||'')+'</span>').join('')+'</div>';
+}
+let seqTimer=null;
+function speakSeq(seq,rate){
+  if(!S.tts)return;
+  clearTimeout(seqTimer);
+  let i=0;
+  const go=()=>{
+    if(i>=seq.length)return;
+    try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(dictPunct(seq[i].t));u.lang='fr-FR';if(voice)u.voice=voice;u.rate=rate;u.pitch=1.05;
+      u.onend=()=>{const p=seq[i].p;i++;seqTimer=setTimeout(go,p);};speechSynthesis.speak(u);}catch(e){}
+  };
+  go();
+}
+function sayChunks(txt,rate){
+  speakSeq(chunkList(txt,S.chunks).map(c=>({t:c,p:1800})),rate||0.7);
+}
+function saySlow(txt,rate){
+  // articulation exagérée : mot par mot, pauses nettes, entre morceaux une pause plus longue
+  const groups=(S.kind==='phrases'&&S.chunks>1)?chunkList(txt,S.chunks):[txt];
+  const seq=[];
+  groups.forEach((g,gi)=>{
+    const ws=g.split(/\s+/).filter(Boolean);
+    ws.forEach((w,wi)=>seq.push({t:w,p:wi===ws.length-1?(gi===groups.length-1?0:2200):1100}));
+  });
+  if(S.kind!=='phrases'&&seq.length===1){seq.push({t:seq[0].t,p:0});seq[0].p=1400;}
+  speakSeq(seq,Math.min(rate,0.35));
+}
+function sayItem(rate){
+  const cur=S.items[S.i];if(!cur)return;
+  clearTimeout(seqTimer);
+  if(rate&&rate<=0.45)saySlow(cur.txt,rate);
+  else if(S.kind==='phrases'&&S.chunks>1)sayChunks(cur.txt,rate);
+  else say(cur.txt,rate||0.7);
+}
+/* ---------- données ---------- */
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function weeksInScope(){return S.scope==='week'?[WEEKS[S.week-1]]:WEEKS.slice(0,S.week);}
+function poolOf(kind,week,scope){
+  const ws=scope==='week'?[WEEKS[week-1]]:WEEKS.slice(0,week);
+  const seen=new Set();const out=[];
+  ws.forEach(w=>(w[KEYMAP[kind]]||[]).forEach(t=>{if(!seen.has(t)){seen.add(t);out.push({txt:t,wk:w.n});}}));
+  return out;
+}
+function buildItems(kind){
+  const p=poolOf(kind,S.week,S.scope);
+  const n=KINDS[kind].count;
+  if(S.scope==='week'||p.length<=n)return shuffle(p).slice(0,n);
+  const cur=shuffle(p.filter(x=>x.wk===S.week));
+  const old=shuffle(p.filter(x=>x.wk!==S.week));
+  const take=cur.slice(0,Math.ceil(n/2));
+  return shuffle(take.concat(old.slice(0,n-take.length)).concat(cur.slice(take.length)).slice(0,n));
+}
+function keyLetters(){
+  const set=new Set();
+  WEEKS.slice(0,S.week).forEach(w=>[].concat(w.syll,w.mots,w.phrases,w.coeur).forEach(t=>{
+    for(const c of t.toLowerCase()){if(/\p{L}/u.test(c))set.add(c);}
+  }));
+  const cur=S.items[S.i];
+  if(cur){for(const c of cur.txt.toLowerCase()){if(/\p{L}/u.test(c))set.add(c);}}
+  const v=[...VOW].filter(c=>set.has(c));
+  const k=[...set].filter(c=>!VOW.includes(c)).sort((a,b)=>a.localeCompare(b,'fr'));
+  return {v,k};
+}
+
+/* ---------- correction ---------- */
+function norm(s){return s.normalize('NFC').toLowerCase().replace(/[’`]/g,"'").replace(/[.!?:;,]/g,'').replace(/\s+/g,' ').trim();}
+function diff(ans,target){
+  const a=[...norm(ans)],b=[...norm(target)];
+  const n=a.length,m=b.length;
+  const dp=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--){
+    dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  }
+  let i=0,j=0,html='',miss=0,extra=0;
+  while(i<n||j<m){
+    if(i<n&&j<m&&a[i]===b[j]){html+=esc(a[i]);i++;j++;}
+    else if(j<m&&(i>=n||dp[i][j+1]>=dp[i+1][j])){html+='<u class="miss">&nbsp;</u>';miss++;j++;}
+    else{html+='<s class="extra">'+esc(a[i])+'</s>';extra++;i++;}
+  }
+  return {html,miss,extra};
+}
+function softNotes(ans,target){
+  const notes=[];
+  const t=target.trim(),a=ans.trim();
+  if(/^\p{Lu}/u.test(t)&&!/^\p{Lu}/u.test(a))notes.push('la majuscule du début');
+  if(/[.!?]$/.test(t)&&!/[.!?]$/.test(a))notes.push('le point à la fin');
+  return notes;
+}
+
+/* ---------- actions ---------- */
+function startPlay(kind,items){
+  S.kind=kind;S.items=items||buildItems(kind);S.i=0;S.results=[];
+  S.ans='';S.maj=false;S.tries=0;S.fb=null;S.locked=false;S.reveal=false;
+  S.phase=kind==='coeur'?'look':'write';S.screen='play';
+  render();
+  sayItem(0.7);
+}
+function next(){
+  S.i++;
+  if(S.i>=S.items.length){finish();return;}
+  S.ans='';S.maj=false;S.tries=0;S.fb=null;S.locked=false;S.reveal=false;
+  S.phase=S.kind==='coeur'?'look':'write';
+  render();
+  sayItem(0.7);
+}
+function finish(){
+  S.results=S.results.filter(Boolean);
+  const good=S.results.filter(r=>r.ok1).length;
+  const k='w'+S.week+'-'+S.kind+'-'+S.scope;
+  const pct=Math.round(100*good/S.results.length);
+  if(!best[k]||best[k]<pct){best[k]=pct;saveBest();}
+  S.screen='end';render();
+}
+function validate(){
+  if(S.locked||!S.ans.trim())return;
+  const cur=S.items[S.i];
+  const ok=norm(S.ans)===norm(cur.txt);
+  S.tries++;
+  if(ok){
+    const notes=softNotes(S.ans,cur.txt);
+    S.fb={type:'ok',notes};S.locked=true;
+    S.results[S.i]={txt:cur.txt,ok1:S.tries===1,ok:true};
+  }else if(S.tries<2){
+    const d=diff(S.ans,cur.txt);
+    S.fb={type:'retry',d};
+  }else{
+    const d=diff(S.ans,cur.txt);
+    S.fb={type:'fail',d};S.locked=true;
+    S.results[S.i]={txt:cur.txt,ok1:false,ok:false};
+  }
+  render();
+}
+function addText(t){
+  if(S.locked||S.phase==='look'||S.ans.length>70)return;
+  let s=t;
+  if(S.maj){s=s.charAt(0).toUpperCase()+s.slice(1);S.maj=false;}
+  S.ans+=s;
+  if(S.fb&&S.fb.type==='retry')S.fb=S.fb;
+  render();
+}
+function backspace(){if(S.locked||S.phase==='look')return;S.ans=[...S.ans].slice(0,-1).join('');render();}
+
+/* ---------- affichage ---------- */
+function pips(n){
+  return Object.keys(KINDS).map(k=>{
+    const a=best['w'+n+'-'+k+'-week'],b=best['w'+n+'-'+k+'-cumul'];
+    return '<i class="pip'+((a>=80||b>=80)?' on':'')+'" title="'+KINDS[k].label+'"></i>';
+  }).join('');
+}
+function viewHome(){
+  return '<h1>Encodage <span class="cur">CP</span></h1>'+
+  '<p class="sub">J’écoute, j’écris ce que j’entends. Choisis ta semaine de lecture.</p>'+
+  '<div class="seg" role="group" aria-label="Contenu">'+
+   '<button data-act="scope" data-v="week" class="'+(S.scope==='week'?'on':'')+'">Cette semaine</button>'+
+   '<button data-act="scope" data-v="cumul" class="'+(S.scope==='cumul'?'on':'')+'">Depuis le début</button></div>'+
+  '<div class="grid">'+WEEKS.map(w=>'<button class="wk" data-act="week" data-n="'+w.n+'"><b>'+w.n+'</b><span>'+esc(w.sons)+'</span><span class="pips">'+pips(w.n)+'</span></button>').join('')+'</div>'+
+  '<p class="note">Les ronds se remplissent à 80 % de réussite du premier coup, pour chaque activité. Ils restent sur cet appareil. Si la voix lit mal une syllabe, touche « Voir le modèle » : l’adulte peut aussi dicter.</p>';
+}
+function viewMenu(){
+  const w=WEEKS[S.week-1];
+  const btns=Object.keys(KINDS).map(k=>{
+    const n=poolOf(k,S.week,S.scope).length;
+    return '<button class="act" data-act="kind" data-k="'+k+'"'+(n?'':' disabled')+'><b>'+KINDS[k].label+'</b><small>'+KINDS[k].desc+'</small><small>'+(n?n+' à ma disposition':'Rien cette semaine')+'</small></button>';
+  }).join('');
+  return '<div class="bar"><button class="back" data-act="home">← Accueil</button><h2 class="title">Semaine '+w.n+' · '+esc(w.sons)+'</h2></div>'+
+  '<div class="seg" role="group" aria-label="Contenu">'+
+   '<button data-act="scope2" data-v="week" class="'+(S.scope==='week'?'on':'')+'">Cette semaine</button>'+
+   '<button data-act="scope2" data-v="cumul" class="'+(S.scope==='cumul'?'on':'')+'">Depuis le début</button></div>'+
+  '<div class="menu">'+btns+'</div>';
+}
+function keyBtn(txt,cls,extra){
+  const shown=S.maj?txt.charAt(0).toUpperCase()+txt.slice(1):txt;
+  return '<button class="key '+cls+'" data-act="key" data-k="'+esc(txt)+'" aria-label="'+esc(txt)+'">'+esc(shown)+'</button>';
+}
+function viewPlay(){
+  const cur=S.items[S.i];
+  const w=WEEKS[S.week-1];
+  const dots=S.items.map((_,i)=>{
+    const r=S.results[i];
+    return '<button class="dot'+(i===S.i?' now':'')+(r?(r.ok1?' ok':' ko'):'')+'" data-act="goto" data-i="'+i+'" aria-label="Aller à l\u2019exercice '+(i+1)+'"></button>';
+  }).join('');
+  let h='<div class="bar"><button class="back" data-act="menu">← Retour</button><h2 class="title">'+KINDS[S.kind].label+'</h2><div class="dots" aria-label="Progression">'+dots+'</div></div>';
+  if(!S.tts)h+='<div class="fb retry">Pas de voix sur cet appareil. L’adulte dicte, et « Voir le modèle » l’aide.</div>';
+  const look=S.phase==='look';
+  h+='<div class="tools">';
+  if(S.tts)h+='<button class="tool big" data-act="say" data-r="0.7" aria-label="Écouter">🔊</button><button class="tool" data-act="say" data-r="0.4" aria-label="Écouter lentement">🐢</button>';
+  if(!look)h+='<button class="tool'+(S.reveal?' on':'')+'" data-act="reveal" aria-label="'+(S.reveal?'Cacher le modèle':'Voir le modèle')+'">👁</button>';
+  h+='</div>';
+  if(S.tts&&S.kind==='phrases'&&!look){
+    h+='<div class="tools"><span class="tool sm" style="border-style:dashed" aria-label="Écouter en morceaux">✂️</span>'+[1,2,3,4].map(n=>'<button class="tool sm'+(S.chunks===n?' on':'')+'" data-act="chunks" data-n="'+n+'" aria-label="'+n+(n>1?' morceaux':' morceau')+'">'+n+'</button>').join('');
+    if(S.chunks>1){h+='<span class="sep"></span>'+chunkList(cur.txt,S.chunks).map((c,i)=>'<button class="tool sm big" data-act="chunk" data-i="'+i+'" aria-label="Morceau '+(i+1)+'">▶'+(i+1)+'</button>').join('');}
+    h+='</div>';
+  }
+  if(S.reveal&&!look)h+='<p class="model">'+codeHtml(cur.txt)+'</p>'+legend(cur.txt);
+  if(look){
+    h+='<div class="paper"><div class="ans look">'+esc(cur.txt)+'</div></div>';
+    h+='<p class="note">Regarde bien le mot. Dis les lettres à voix basse. Puis cache-le et écris-le de mémoire.</p>';
+    h+='<div class="btns"><button class="key go" data-act="hide">Je cache le mot</button></div>';
+    return h;
+  }
+  h+='<div class="aidebar" role="group" aria-label="Aide">'+[['✕','Sans aide'],['▁▁','Tirets'],['▭','Étiquettes']].map((x,i)=>'<button class="tool sm'+(S.aide===i?' on':'')+'" data-act="aide" data-n="'+i+'" aria-label="'+x[1]+'">'+x[0]+'</button>').join('')+'<span class="sep"></span><button class="tool sm'+(S.code?' on':'')+'" data-act="code" aria-label="Codes couleur des règles">🎨</button></div>';
+  h+='<div class="paper"><div class="ans" aria-live="polite">'+esc(S.ans)+(S.locked?'':'<span class="caret"></span>')+(S.aide===1&&!S.locked?dashes(cur.txt):'')+'</div></div>';
+  if(S.aide===2&&!S.locked)h+=etiquettes(cur.txt);
+  if(S.fb){
+    if(S.fb.type==='ok'){
+      h+='<div class="fb ok">Bravo ! '+(S.tries>1?'Corrigé du deuxième coup.':'Du premier coup.')+
+         '<div class="cmp good">'+codeHtml(cur.txt)+'</div>'+legend(cur.txt)+
+         (S.fb.notes.length?'<small>Pense à : '+S.fb.notes.join(', ')+'.</small>':'')+'</div>';
+    }else{
+      const d=S.fb.d;
+      const parts=[];if(d.miss)parts.push(d.miss===1?'il manque 1 lettre':'il manque '+d.miss+' lettres');if(d.extra)parts.push(d.extra===1?'1 lettre est en trop ou fausse':d.extra+' lettres sont en trop ou fausses');
+      if(S.fb.type==='retry'){
+        h+='<div class="fb retry"><b>Presque !</b> Regarde tes lettres, puis corrige.<div class="cmp">'+d.html+'</div><small>'+parts.join(' ; ')+'.</small></div>';
+      }else{
+        h+='<div class="fb fail"><b>Voici le modèle.</b><div class="cmp">'+d.html+'</div><div class="cmp good">'+codeHtml(cur.txt)+'</div>'+legend(cur.txt)+'<small>On le retrouvera dans les mots à refaire.</small></div>';
+      }
+    }
+  }
+  if(S.locked){
+    h+='<div class="btns"><button class="key go" data-act="next">'+(S.i+1>=S.items.length?'Terminer':'Suivant →')+'</button></div>';
+    return h;
+  }
+  const {v,k}=keyLetters();
+  const needSpace=S.kind==='phrases'||/\s/.test(cur.txt);
+  const needApos=/['’]/.test(cur.txt);
+  const used=new Set([...cur.txt.toLowerCase()]);
+  h+='<div class="kb">';
+  h+='<div class="row" aria-label="Voyelles">'+v.map(c=>keyBtn(c,'v')).join('')+'</div>';
+  h+='<div class="row" aria-label="Consonnes">'+k.map(c=>keyBtn(c,'c')).join('')+'</div>';
+  const tiles=TILES.filter(t=>t[1]<=S.week);
+  if(tiles.length)h+='<div class="row" aria-label="Graphèmes">'+tiles.map(t=>keyBtn(t[0],(t[2]==='v'?'v':'c')+' g')).join('')+'</div>';
+  h+='<div class="row">';
+  h+='<button class="key fn'+(S.maj?' on':'')+'" data-act="maj">⇧ Maj</button>';
+  if(needSpace)h+='<button class="key fn wide" data-act="key" data-k=" ">espace</button>';
+  if(needApos)h+='<button class="key fn" data-act="key" data-k="&#39;">&#39;</button>';
+  if(S.kind==='phrases')h+=['.',',','!','?',':'].map(p=>'<button class="key fn" data-act="key" data-k="'+p+'">'+p+'</button>').join('');
+  h+='<button class="key fn" data-act="back" aria-label="Effacer">⌫</button>';
+  h+='</div>';
+  h+='<div class="row"><button class="key go" data-act="ok"'+(S.ans.trim()?'':' disabled')+'>'+(S.fb&&S.fb.type==='retry'?'Corriger ✓':'Valider ✓')+'</button></div>';
+  h+='</div>';
+  return h;
+}
+function viewEnd(){
+  const good=S.results.filter(r=>r.ok1).length,tot=S.results.length;
+  const ratio=tot?good/tot:0;
+  const stars=ratio>=0.9?3:ratio>=0.6?2:1;
+  const missed=S.results.filter(r=>!r.ok1);
+  return '<div class="end"><h2 class="title big">'+(stars===3?'Superbe !':stars===2?'Bien joué !':'Continue, tu progresses !')+'</h2>'+
+   '<div class="stars" aria-label="'+stars+' étoiles">'+'★'.repeat(stars)+'<span style="opacity:.25">'+'★'.repeat(3-stars)+'</span></div>'+
+   '<p class="big">'+good+' sur '+tot+' du premier coup</p>'+
+   '<div class="list">'+S.results.map(r=>'<span class="chip'+(r.ok1?' ok':'')+'">'+esc(r.txt)+'</span>').join('')+'</div>'+
+   '<div class="btns">'+
+    (missed.length?'<button class="tool big" data-act="redo">Refaire les ratés ('+missed.length+')</button>':'')+
+    '<button class="tool" data-act="again">Nouvelle série</button>'+
+    '<button class="tool" data-act="menu">Autre activité</button>'+
+    '<button class="tool" data-act="home">Accueil</button></div></div>';
+}
+function render(){
+  const app=document.getElementById('app');
+  app.innerHTML=S.screen==='home'?viewHome():S.screen==='menu'?viewMenu():S.screen==='play'?viewPlay():viewEnd();
+  window.scrollTo(0,0&&0);
+}
+
+/* ---------- événements ---------- */
+document.getElementById('app').addEventListener('click',function(e){
+  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
+  const a=b.dataset.act;
+  if(a==='scope'||a==='scope2'){S.scope=b.dataset.v;render();}
+  else if(a==='week'){S.week=+b.dataset.n;S.screen='menu';render();}
+  else if(a==='home'){S.screen='home';render();}
+  else if(a==='menu'){S.screen='menu';render();}
+  else if(a==='kind'){startPlay(b.dataset.k);}
+  else if(a==='say'){sayItem(+b.dataset.r);}
+  else if(a==='goto'){const i=+b.dataset.i;if(i!==S.i){S.i=i;S.ans='';S.maj=false;S.tries=0;S.fb=null;S.locked=false;S.reveal=false;S.phase=S.kind==='coeur'?'look':'write';render();sayItem(0.7);}}
+  else if(a==='code'){S.code=!S.code;render();}
+  else if(a==='aide'){S.aide=+b.dataset.n;render();}
+  else if(a==='chunks'){S.chunks=+b.dataset.n;render();sayItem(0.7);}
+  else if(a==='chunk'){clearTimeout(seqTimer);say(chunkList(S.items[S.i].txt,S.chunks)[+b.dataset.i],0.6);}
+  else if(a==='reveal'){S.reveal=!S.reveal;render();}
+  else if(a==='hide'){S.phase='write';S.ans='';render();}
+  else if(a==='key'){addText(b.dataset.k);}
+  else if(a==='maj'){S.maj=!S.maj;render();}
+  else if(a==='back'){backspace();}
+  else if(a==='ok'){validate();}
+  else if(a==='next'){next();}
+  else if(a==='again'){startPlay(S.kind);}
+  else if(a==='redo'){startPlay(S.kind,shuffle(S.results.filter(r=>!r.ok1).map(r=>({txt:r.txt,wk:S.week}))));}
+});
+document.addEventListener('keydown',function(e){
+  if(S.screen!=='play'||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='Enter'){e.preventDefault();if(S.locked)next();else validate();return;}
+  if(S.phase==='look')return;
+  if(e.key==='Backspace'){e.preventDefault();backspace();return;}
+  if(e.key.length===1&&/^[\p{L}' .,!?:;’-]$/u.test(e.key)){
+    e.preventDefault();
+    S.maj=false;
+    if(S.locked||S.ans.length>70)return;
+    S.ans+=e.key;render();
+  }
+});
+render();
+</script>
+</body>
+</html>
