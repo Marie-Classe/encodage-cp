@@ -138,9 +138,9 @@ h1 .cur{background:linear-gradient(transparent 62%,var(--hl) 62%);padding:0 6px}
 .wkt{flex:1;text-align:center;display:flex;flex-direction:column}
 .wkt b{font-size:20px}.wkt small{color:var(--muted);font-size:15px}
 .scs{display:grid;gap:12px}
-.sc{position:relative;text-align:left;border:3px solid transparent;border-radius:16px;padding:14px 16px 14px;display:flex;flex-direction:column;gap:4px;min-height:96px;font-family:var(--ui)}
-.sc b{font-size:22px}.sc em{font-style:normal;font-family:var(--hand);font-size:28px;line-height:1.2}
-.sc span{font-size:16px;opacity:.95;overflow-wrap:anywhere}
+.sc{position:relative;text-align:left;border:3px solid transparent;border-radius:14px;padding:8px 12px;display:flex;flex-direction:column;gap:2px;min-height:0;font-family:var(--ui)}
+.sc .hd{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding-right:34px}.sc b{font-size:20px}.sc em{font-style:normal;font-family:var(--hand);font-size:20px;line-height:1.2}
+.sc span{font-size:15px;opacity:.95;overflow-wrap:anywhere}
 .sc .st{position:absolute;right:14px;top:10px;font-style:normal;font-size:24px;letter-spacing:2px}
 .sc-L{background:#4682b4;color:#fff}.sc-M{background:#f5deb3;color:#3a2a00}.sc-E{background:#ba55d3;color:#fff}.sc-Ev{background:#ffa500;color:#2b1a00}.sc-Mis{background:#dc143c;color:#fff;opacity:.85}
 button.sc:hover{border-color:var(--ink)}
@@ -392,8 +392,8 @@ function viewHome(){
     const prev=s.items.map(x=>x.txt).join(' · ');
     const b=best['c'+s.col+'-n'+s.n+'-'+s.lab];
     const star=b>=90?'★★★':b>=60?'★★':b!=null?'★':'';
-    if(k==='Mis')return '<div class="sc sc-Mis"><b>Mission</b><em>'+esc(so.sons)+'</em><span>Invente une dictée possible pour tes camarades.</span></div>';
-    return '<button class="sc sc-'+k+'" data-act="go" data-n="'+s.n+'" data-c="'+s.col+'"><b>'+shortLab(s.lab)+'</b><em>'+esc(so.sons)+'</em><span>'+esc(prev)+'</span>'+(star?'<i class="st">'+star+'</i>':'')+'</button>';
+    if(k==='Mis')return '<div class="sc sc-Mis"><div class="hd"><b>Mission</b><em>'+s.n+' · '+esc(so.sons)+'</em></div><span>Invente une dictée possible pour tes camarades.</span></div>';
+    return '<button class="sc sc-'+k+'" data-act="go" data-n="'+s.n+'" data-c="'+s.col+'"><div class="hd"><b>'+shortLab(s.lab)+'</b><em>'+s.n+' · '+esc(so.sons)+'</em></div><span>'+esc(prev)+'</span>'+(star?'<i class="st">'+star+'</i>':'')+'</button>';
   }).join('')+'</div>';
   h+='<p class="note">Chaque carte reprend la case du tableau de répartition. En évaluation, pas d’aide et un seul essai. Les étoiles restent sur cet appareil.</p>';
   return h;
