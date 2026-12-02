@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encodage CP · séances</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Dumont';src:url('dumont.otf') format('opentype');font-display:block}
+/* Cahier Seyès : papier réglé bleu, marge rouge, voyelles rouges et consonnes bleues.
+   Mise en page : une colonne centrée, feuille réglée au milieu, clavier de graphèmes dessous. */
+:root{
+  --paper:#fbfcff; --card:#ffffff; --ink:#1b2150; --muted:#59628f;
+  --line:#d3dbf6; --line-strong:#aab9ef; --margin:#e0554b;
+  --vowel:#c8312f; --vowel-bg:#fde9e7; --cons:#2748b8; --cons-bg:#e7edff;
+  --ok:#1b8a52; --ok-bg:#dff4e7; --bad:#c42b2b; --bad-bg:#fde8e8; --hl:#ffd84a;
+  --hand:'Dumont','Segoe Print','Bradley Hand',cursive;--u:clamp(14px,4vw,22px);--F:calc(var(--u)*3.145);
+  --ui:'Andika','Trebuchet MS','Verdana',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#11153a; --card:#1a1f4d; --ink:#e9ecff; --muted:#a0a9de;
+    --line:#252d6a; --line-strong:#3a479a; --margin:#ff7468;
+    --vowel:#ff8d84; --vowel-bg:#3b2036; --cons:#93abff; --cons-bg:#1f2860;
+    --ok:#62d897; --ok-bg:#153a2b; --bad:#ff8080; --bad-bg:#401f2b; --hl:#e7c53a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#11153a; --card:#1a1f4d; --ink:#e9ecff; --muted:#a0a9de;
+  --line:#252d6a; --line-strong:#3a479a; --margin:#ff7468;
+  --vowel:#ff8d84; --vowel-bg:#3b2036; --cons:#93abff; --cons-bg:#1f2860;
+  --ok:#62d897; --ok-bg:#153a2b; --bad:#ff8080; --bad-bg:#401f2b; --hl:#e7c53a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--ui);font-size:18px;line-height:1.35;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+#app{max-width:760px;margin:0 auto;padding:16px 16px 40px}
+h1{font-family:var(--hand);font-weight:400;font-size:clamp(34px,8vw,52px);line-height:1.15;margin:8px 0 2px}
+h1 .cur{background:linear-gradient(transparent 62%,var(--hl) 62%);padding:0 6px}
+.sub{margin:0 0 18px;color:var(--muted)}
+.seg{display:inline-flex;border:2px solid var(--cons);border-radius:12px;overflow:hidden;margin-bottom:18px}
+.seg button{border:0;background:transparent;padding:10px 16px;color:var(--cons);font-weight:700}
+.seg button.on{background:var(--cons);color:var(--paper)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.wk{position:relative;text-align:left;background:var(--card);border:2px solid var(--line-strong);border-radius:14px;padding:10px 12px 12px;min-height:92px;display:flex;flex-direction:column;gap:2px}
+.wk:hover{border-color:var(--cons)}
+.wk b{font-family:var(--hand);font-weight:400;font-size:28px;line-height:1.1;color:var(--margin)}
+.wk span{font-size:15px;color:var(--ink)}
+.wk .pips{display:flex;gap:4px;margin-top:auto;padding-top:6px}
+.pip{width:10px;height:10px;border-radius:50%;border:2px solid var(--line-strong)}
+.pip.on{background:var(--ok);border-color:var(--ok)}
+.bar{display:flex;align-items:center;gap:10px;margin:4px 0 14px;flex-wrap:wrap}
+.back{border:2px solid var(--line-strong);background:var(--card);border-radius:12px;padding:8px 14px;font-weight:700}
+.title{font-family:var(--hand);font-size:24px;margin:0;flex:1;min-width:0}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dot{width:28px;height:28px;border-radius:50%;border:3px solid var(--line-strong);background:var(--card);padding:0}
+.dot.now{background:var(--hl);border-color:var(--ink)}
+.dot.ok{background:var(--ok);border-color:var(--ok)}
+.dot.ko{background:var(--bad);border-color:var(--bad)}
+.menu{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.act{background:var(--card);border:2px solid var(--line-strong);border-radius:16px;padding:16px;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:110px}
+.act:hover:not(:disabled){border-color:var(--cons)}
+.act:disabled{opacity:.5;cursor:not-allowed}
+.act b{font-size:22px}
+.act small{color:var(--muted);font-size:15px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.tool{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:30px;min-width:68px;border:2px solid var(--cons);background:var(--cons-bg);color:var(--cons);border-radius:14px;padding:12px 18px;font-weight:700;min-height:52px}
+.tools .sep{width:8px}
+.tool.sm{font-size:22px;min-width:52px;min-height:48px;padding:8px 12px}
+.tool.on{background:var(--hl);color:#2b2500;border-color:var(--ink)}
+.tool.big{background:var(--cons);color:var(--paper)}
+.model{margin:0 0 10px;padding:6px 14px;border-radius:10px;background:var(--hl);color:#2b2500;font-family:var(--hand);font-size:var(--F);line-height:1.6}
+.paper{position:relative;border-left:4px solid var(--margin);border-radius:6px;padding:0 14px 0 18px;min-height:calc(var(--u)*8);background-color:var(--card);
+  background-image:
+   repeating-linear-gradient(to bottom,transparent 0 calc(var(--u)*4 - 2px),var(--line-strong) calc(var(--u)*4 - 2px) calc(var(--u)*4)),
+   repeating-linear-gradient(to bottom,transparent 0 calc(var(--u) - 1px),var(--line) calc(var(--u) - 1px) var(--u)),
+   repeating-linear-gradient(to right,transparent 0 calc(var(--u)*4 - 1px),var(--line) calc(var(--u)*4 - 1px) calc(var(--u)*4));
+  box-shadow:0 1px 0 var(--line-strong),0 0 0 1px var(--line)}
+.ans,.model,.cmp,.title,h1,.big,.chip,.wk b{font-feature-settings:"calt" 1,"liga" 1;font-variant-ligatures:common-ligatures contextual}
+.ans{font-family:var(--hand);font-size:var(--F);line-height:calc(var(--u)*8);min-height:calc(var(--u)*8);position:relative;top:calc(var(--F)*-.2705 - 1px);white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;color:var(--ink)}
+.ans.look{color:var(--cons)}
+.rc{border-radius:6px;padding:0 1px}
+.rc-mpb{background:rgba(255,160,40,.45)}
+.rc-dbl{background:rgba(160,90,220,.35);text-decoration:underline double;text-underline-offset:.12em}
+.rc-e{background:rgba(220,60,60,.35)}
+.rc-fem{background:rgba(240,110,180,.4)}
+.rc-plu{background:rgba(60,140,240,.35)}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;font-size:16px}
+.legend span{padding:2px 10px;border-radius:999px;color:var(--ink)}
+.aidebar .sep{flex:1}
+.aidebar{display:flex;gap:8px;align-items:center;margin:0 0 10px}
+.dsh{display:inline-block;width:calc(var(--F)*.34);height:0;border-bottom:calc(var(--u)*.35 + 2px) solid var(--cons);margin:0 calc(var(--F)*.04);opacity:.75}
+.dsh.gap{border-bottom-color:transparent;width:calc(var(--F)*.3)}
+.dsh.ap{border:0;width:auto;height:auto;color:var(--cons);opacity:.9}
+.etiq{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.eti{display:inline-flex;align-items:center;justify-content:center;min-height:calc(var(--F)*1.1);padding:0 10px;border:3px solid var(--cons);border-radius:12px;background:transparent;font-family:var(--hand);font-size:var(--F);line-height:1;color:var(--ink);font-feature-settings:"calt" 1,"liga" 1}
+.caret{display:inline-block;width:3px;height:calc(var(--u)*3);background:var(--margin);vertical-align:calc(var(--u)*-.5);margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.caret{animation:none}}
+.fb{margin:12px 0;padding:12px 14px;border-radius:12px;font-size:19px}
+.fb.ok{background:var(--ok-bg);color:var(--ok);font-weight:700}
+.fb.retry{background:var(--bad-bg);color:var(--ink)}
+.fb.fail{background:var(--bad-bg);color:var(--ink)}
+.fb .cmp{font-family:var(--hand);font-size:var(--F);line-height:1.7;white-space:pre-wrap;margin:6px 0}
+.fb .cmp.good{color:var(--ok)}
+.fb small{display:block;color:var(--muted);font-size:16px}
+.miss{display:inline-block;width:.7em;border-bottom:4px solid var(--bad);text-decoration:none}
+.extra{color:var(--bad);text-decoration:line-through}
+.kb{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.key{min-width:48px;min-height:52px;padding:6px 10px;border-radius:12px;border:2px solid transparent;font-family:var(--ui);font-size:24px;font-weight:700}
+.key.v{background:var(--vowel-bg);color:var(--vowel);border-color:var(--vowel)}
+.key.c{background:var(--cons-bg);color:var(--cons);border-color:var(--cons)}
+.key.g{border-style:dashed;border-width:2px;font-size:22px;padding:6px 12px}
+.key.v.g,.key.c.g{border-style:dashed}
+.key.fn{background:var(--card);color:var(--ink);border-color:var(--line-strong);font-size:20px}
+.key.fn.on{background:var(--hl);color:#2b2500;border-color:var(--ink)}
+.key.go{background:var(--ok);color:#fff;border-color:var(--ok);flex:1;min-width:120px;font-size:22px}
+.key.go:disabled{opacity:.5}
+.key.wide{flex:1;min-width:110px}
+.end{text-align:center;padding:10px 0}
+.stars{font-size:48px;letter-spacing:6px;color:var(--hl);text-shadow:0 0 0 var(--ink),1px 1px 0 var(--ink)}
+.big{font-family:var(--hand);font-size:32px;margin:6px 0}
+.list{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}
+.chip{font-family:var(--hand);font-size:22px;padding:4px 12px;border-radius:999px;border:2px solid var(--bad);background:var(--bad-bg)}
+.chip.ok{border-color:var(--ok);background:var(--ok-bg)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+.note{color:var(--muted);font-size:15px;margin-top:20px}
+
+.wknav{display:flex;align-items:center;gap:10px;margin:0 0 16px}
+.wkt{flex:1;text-align:center;display:flex;flex-direction:column}
+.wkt b{font-size:20px}.wkt small{color:var(--muted);font-size:15px}
+.scs{display:grid;gap:12px}
+.sc{position:relative;text-align:left;border:3px solid transparent;border-radius:16px;padding:14px 16px 14px;display:flex;flex-direction:column;gap:4px;min-height:96px;font-family:var(--ui)}
+.sc b{font-size:22px}.sc em{font-style:normal;font-family:var(--hand);font-size:28px;line-height:1.2}
+.sc span{font-size:16px;opacity:.95;overflow-wrap:anywhere}
+.sc .st{position:absolute;right:14px;top:10px;font-style:normal;font-size:24px;letter-spacing:2px}
+.sc-L{background:#4682b4;color:#fff}.sc-M{background:#f5deb3;color:#3a2a00}.sc-E{background:#ba55d3;color:#fff}.sc-Ev{background:#ffa500;color:#2b1a00}.sc-Mis{background:#dc143c;color:#fff;opacity:.85}
+button.sc:hover{border-color:var(--ink)}
+.tool:disabled{opacity:.4;cursor:not-allowed}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const PLAN={"cal":["2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28","2026-10-05","2026-10-12","2026-11-02","2026-11-09","2026-11-16","2026-11-23","2026-12-07","2026-12-14","2027-01-04","2027-01-11","2027-01-18","2027-01-25","2027-02-01","2027-02-08","2027-03-01","2027-03-08","2027-03-15","2027-03-22","2027-03-29","2027-04-05","2027-04-12","2027-05-03","2027-05-10","2027-05-17","2027-05-24","2027-05-31","2027-06-07","2027-06-14","2027-06-21"],"sounds":[{"n":1,"sons":"i, é, l","letters":"ilé"},{"n":2,"sons":"e, u, a","letters":"aeilué"},{"n":3,"sons":"o, s","letters":"aeilosué"},{"n":4,"sons":"r, t","letters":"aeilorstué"},{"n":5,"sons":"c, ch - h","letters":"acehilorstué"},{"n":6,"sons":"n, m","letters":"acehilmnorstué"},{"n":7,"sons":"f, d, ê - è","letters":"acdefhilmnorstuèéê"},{"n":8,"sons":"v, ou, p","letters":"acdefhilmnoprstuvàèéê"},{"n":9,"sons":"an, j, g / gu","letters":"acdefghijlmnoprstuvàèéê"},{"n":10,"sons":"on, b, z","letters":"abcdefghijlmnoprstuvzàèéê"},{"n":11,"sons":"oi","letters":"abcdefghijlmnoprstuvzàèéê"},{"n":12,"sons":"au - eau, je révise","letters":"abcdefghijlmnoprstuvzàèéê"},{"n":13,"sons":"c ç, y, s","letters":"abcdefghijlmnoprstuvyzàçèéê"},{"n":14,"sons":"q - k, br, bl","letters":"abcdefghijklmnopqrstuvyzàçèéê"},{"n":15,"sons":"ge, ai, ph","letters":"abcdefghijklmnopqrstuvyzàçèéê"},{"n":16,"sons":"gn, in","letters":"abcdefghijklmnopqrstuvyzàçèéê"},{"n":17,"sons":"ett, es","letters":"abcdefghijklmnopqrstuvyzàçèéê"},{"n":18,"sons":"es, je révise","letters":"abcdefghijklmnopqrstuvyzàçèéê"},{"n":19,"sons":"eu - œu, x, w","letters":"abcdefghijklmnopqrstuvwxyzàçèéêœ"},{"n":20,"sons":"oin, ain, ill","letters":"abcdefghijklmnopqrstuvwxyzàçèéêœ"},{"n":21,"sons":"ien, tion - ti, ouil","letters":"abcdefghijklmnopqrstuvwxyzàçèéêœ"},{"n":22,"sons":"aill, euil","letters":"abcdefghijklmnopqrstuvwxyzàçèéêœ"},{"n":23,"sons":"y, les lettres muettes","letters":"abcdefghijklmnopqrstuvwxyzàçèéêœ"},{"n":24,"sons":"enn - emm, ch","letters":"abcdefghijklmnopqrstuvwxyzàçèéêœ"},{"n":25,"sons":"sc, un","letters":"abcdefghijklmnopqrstuvwxyzàçèéêœ"}],"seances":[{"n":1,"col":0,"lab":"L","items":[{"txt":"il","k":"mots"},{"txt":"Lili","k":"mots"},{"txt":"Éli","k":"mots"}]},{"n":1,"col":1,"lab":"M","items":[{"txt":"Lili","k":"mots"},{"txt":"Éli","k":"mots"}]},{"n":1,"col":2,"lab":"E1","items":[{"txt":"li","k":"syll"},{"txt":"lé","k":"syll"},{"txt":"il","k":"syll"},{"txt":"él","k":"syll"},{"txt":"lil","k":"syll"}]},{"n":1,"col":3,"lab":"E2","items":[{"txt":"il","k":"syll"},{"txt":"él","k":"syll"},{"txt":"lil","k":"syll"},{"txt":"lilé","k":"syll"},{"txt":"éli","k":"syll"},{"txt":"lili","k":"syll"}]},{"n":1,"col":4,"lab":"Ev1","items":[{"txt":"li","k":"syll"},{"txt":"lé","k":"syll"},{"txt":"il","k":"syll"},{"txt":"él","k":"syll"},{"txt":"lil","k":"syll"}]},{"n":1,"col":5,"lab":"E3","items":[{"txt":"il","k":"mots"},{"txt":"Lili","k":"mots"},{"txt":"Éli","k":"mots"}]},{"n":1,"col":7,"lab":"Ev2","items":[{"txt":"il","k":"syll"},{"txt":"él","k":"syll"},{"txt":"lil","k":"syll"},{"txt":"lilé","k":"syll"},{"txt":"éli","k":"syll"},{"txt":"lili","k":"syll"}]},{"n":1,"col":8,"lab":"E4","items":[{"txt":"il","k":"mots"},{"txt":"Lili","k":"mots"},{"txt":"Éli","k":"mots"}]},{"n":1,"col":9,"lab":"Mission","items":[]},{"n":1,"col":12,"lab":"Ev3","items":[{"txt":"il","k":"mots"},{"txt":"Lili","k":"mots"},{"txt":"Éli","k":"mots"}]},{"n":1,"col":14,"lab":"E5","items":[{"txt":"il","k":"mots"},{"txt":"Lili","k":"mots"},{"txt":"Éli","k":"mots"}]},{"n":1,"col":17,"lab":"E6","items":[{"txt":"il","k":"mots"},{"txt":"Lili","k":"mots"},{"txt":"Éli","k":"mots"}]},{"n":1,"col":21,"lab":"Ev4","items":[{"txt":"il","k":"mots"},{"txt":"Lili","k":"mots"},{"txt":"Éli","k":"mots"}]},{"n":1,"col":25,"lab":"E7","items":[{"txt":"il","k":"mots"},{"txt":"Lili","k":"mots"},{"txt":"Éli","k":"mots"}]},{"n":1,"col":32,"lab":"Ev5","items":[{"txt":"il","k":"mots"},{"txt":"Lili","k":"mots"},{"txt":"Éli","k":"mots"}]},{"n":2,"col":1,"lab":"L","items":[{"txt":"Ali a lu : lalala !","k":"phrases"}]},{"n":2,"col":2,"lab":"M","items":[{"txt":"Léa a lu.","k":"phrases"}]},{"n":2,"col":3,"lab":"E1","items":[{"txt":"la","k":"syll"},{"txt":"le","k":"syll"},{"txt":"lu","k":"syll"},{"txt":"lé","k":"syll"},{"txt":"li","k":"syll"}]},{"n":2,"col":4,"lab":"E2","items":[{"txt":"ul","k":"syll"},{"txt":"al","k":"syll"},{"txt":"ali","k":"syll"},{"txt":"élu","k":"syll"}]},{"n":2,"col":5,"lab":"Ev1","items":[{"txt":"la","k":"syll"},{"txt":"le","k":"syll"},{"txt":"lu","k":"syll"},{"txt":"lé","k":"syll"},{"txt":"li","k":"syll"}]},{"n":2,"col":6,"lab":"E3","items":[{"txt":"la","k":"mots"},{"txt":"le","k":"mots"},{"txt":"lu","k":"mots"},{"txt":"lue","k":"mots"},{"txt":"élu","k":"mots"},{"txt":"Ali","k":"mots"},{"txt":"Léa","k":"mots"},{"txt":"Lulu","k":"mots"}]},{"n":2,"col":8,"lab":"Ev2","items":[{"txt":"ul","k":"syll"},{"txt":"al","k":"syll"},{"txt":"ali","k":"syll"},{"txt":"élu","k":"syll"}]},{"n":2,"col":9,"lab":"E4","items":[{"txt":"Léa a lu.","k":"phrases"},{"txt":"Lulu a élu Ali.","k":"phrases"}]},{"n":2,"col":10,"lab":"Mission","items":[]},{"n":2,"col":13,"lab":"Ev3","items":[{"txt":"la","k":"mots"},{"txt":"le","k":"mots"},{"txt":"lu","k":"mots"},{"txt":"lue","k":"mots"},{"txt":"élu","k":"mots"},{"txt":"Ali","k":"mots"},{"txt":"Léa","k":"mots"},{"txt":"Lulu","k":"mots"}]},{"n":2,"col":15,"lab":"E5","items":[{"txt":"Léa a lu.","k":"phrases"}]},{"n":2,"col":18,"lab":"E6","items":[{"txt":"Lulu a élu Ali.","k":"phrases"}]},{"n":2,"col":22,"lab":"Ev4","items":[{"txt":"Léa a lu.","k":"phrases"},{"txt":"Lulu a élu Ali.","k":"phrases"}]},{"n":2,"col":26,"lab":"E7","items":[{"txt":"Ali a lu : lalala !","k":"phrases"}]},{"n":2,"col":33,"lab":"Ev5","items":[{"txt":"Léa a lu.","k":"phrases"}]},{"n":3,"col":2,"lab":"L","items":[{"txt":"La sole a sali Léo !","k":"phrases"}]},{"n":3,"col":3,"lab":"M","items":[{"txt":"Léo a sali la sole.","k":"phrases"}]},{"n":3,"col":4,"lab":"E1","items":[{"txt":"so","k":"syll"},{"txt":"os","k":"syll"},{"txt":"sa","k":"syll"},{"txt":"si","k":"syll"},{"txt":"su","k":"syll"}]},{"n":3,"col":5,"lab":"E2","items":[{"txt":"sol","k":"syll"},{"txt":"lo","k":"syll"},{"txt":"ol","k":"syll"},{"txt":"solo","k":"syll"},{"txt":"salé","k":"syll"},{"txt":"silo","k":"syll"}]},{"n":3,"col":6,"lab":"Ev1","items":[{"txt":"so","k":"syll"},{"txt":"os","k":"syll"},{"txt":"sa","k":"syll"},{"txt":"si","k":"syll"},{"txt":"su","k":"syll"}]},{"n":3,"col":7,"lab":"E3","items":[{"txt":"os","k":"mots"},{"txt":"sol","k":"mots"},{"txt":"sole","k":"mots"},{"txt":"solo","k":"mots"},{"txt":"silo","k":"mots"},{"txt":"sale","k":"mots"},{"txt":"salé","k":"mots"},{"txt":"sali","k":"mots"}]},{"n":3,"col":9,"lab":"Ev2","items":[{"txt":"sol","k":"syll"},{"txt":"lo","k":"syll"},{"txt":"ol","k":"syll"},{"txt":"solo","k":"syll"},{"txt":"salé","k":"syll"},{"txt":"silo","k":"syll"}]},{"n":3,"col":10,"lab":"E4","items":[{"txt":"sole","k":"mots"},{"txt":"solo","k":"mots"},{"txt":"silo","k":"mots"},{"txt":"sale","k":"mots"},{"txt":"salé","k":"mots"},{"txt":"sali","k":"mots"},{"txt":"Lola","k":"mots"},{"txt":"Léo","k":"mots"}]},{"n":3,"col":11,"lab":"Mission","items":[]},{"n":3,"col":14,"lab":"Ev3","items":[{"txt":"os","k":"mots"},{"txt":"sol","k":"mots"},{"txt":"sole","k":"mots"},{"txt":"solo","k":"mots"},{"txt":"silo","k":"mots"},{"txt":"sale","k":"mots"},{"txt":"salé","k":"mots"},{"txt":"sali","k":"mots"}]},{"n":3,"col":16,"lab":"E5","items":[{"txt":"Léo a sali la sole.","k":"phrases"}]},{"n":3,"col":19,"lab":"E6","items":[{"txt":"Lola a salé le silo.","k":"phrases"}]},{"n":3,"col":23,"lab":"Ev4","items":[{"txt":"sole","k":"mots"},{"txt":"solo","k":"mots"},{"txt":"silo","k":"mots"},{"txt":"sale","k":"mots"},{"txt":"salé","k":"mots"},{"txt":"sali","k":"mots"},{"txt":"Lola","k":"mots"},{"txt":"Léo","k":"mots"}]},{"n":3,"col":27,"lab":"E7","items":[{"txt":"La sole a sali Léo !","k":"phrases"}]},{"n":4,"col":3,"lab":"L","items":[{"txt":"est","k":"coeur"},{"txt":"Le tutu est sur la tortue !","k":"phrases"}]},{"n":4,"col":4,"lab":"M","items":[{"txt":"est","k":"coeur"},{"txt":"La tortue est sur la tarte.","k":"phrases"}]},{"n":4,"col":5,"lab":"E1","items":[{"txt":"ra","k":"syll"},{"txt":"ri","k":"syll"},{"txt":"ro","k":"syll"},{"txt":"ru","k":"syll"},{"txt":"re","k":"syll"}]},{"n":4,"col":6,"lab":"E2","items":[{"txt":"tu","k":"syll"},{"txt":"té","k":"syll"},{"txt":"ar","k":"syll"},{"txt":"ur","k":"syll"},{"txt":"or","k":"syll"},{"txt":"ir","k":"syll"}]},{"n":4,"col":7,"lab":"Ev1","items":[{"txt":"ra","k":"syll"},{"txt":"ri","k":"syll"},{"txt":"ro","k":"syll"},{"txt":"ru","k":"syll"},{"txt":"re","k":"syll"}]},{"n":4,"col":8,"lab":"E3","items":[{"txt":"rue","k":"mots"},{"txt":"rire","k":"mots"},{"txt":"lire","k":"mots"},{"txt":"tire","k":"mots"},{"txt":"rare","k":"mots"},{"txt":"tarte","k":"mots"},{"txt":"tortue","k":"mots"},{"txt":"tutu","k":"mots"}]},{"n":4,"col":10,"lab":"Ev2","items":[{"txt":"tu","k":"syll"},{"txt":"té","k":"syll"},{"txt":"ar","k":"syll"},{"txt":"ur","k":"syll"},{"txt":"or","k":"syll"},{"txt":"ir","k":"syll"}]},{"n":4,"col":11,"lab":"E4","items":[{"txt":"tire","k":"mots"},{"txt":"rare","k":"mots"},{"txt":"tarte","k":"mots"},{"txt":"tortue","k":"mots"},{"txt":"tutu","k":"mots"},{"txt":"artiste","k":"mots"},{"txt":"sorti","k":"mots"},{"txt":"sur","k":"mots"}]},{"n":4,"col":12,"lab":"Mission","items":[]},{"n":4,"col":15,"lab":"Ev3","items":[{"txt":"rue","k":"mots"},{"txt":"rire","k":"mots"},{"txt":"lire","k":"mots"},{"txt":"tire","k":"mots"},{"txt":"rare","k":"mots"},{"txt":"tarte","k":"mots"},{"txt":"tortue","k":"mots"},{"txt":"tutu","k":"mots"}]},{"n":4,"col":17,"lab":"E5","items":[{"txt":"La tortue est sur la tarte.","k":"phrases"}]},{"n":4,"col":20,"lab":"E6","items":[{"txt":"Rita a sali la rue.","k":"phrases"}]},{"n":4,"col":24,"lab":"Ev4","items":[{"txt":"tire","k":"mots"},{"txt":"rare","k":"mots"},{"txt":"tarte","k":"mots"},{"txt":"tortue","k":"mots"},{"txt":"tutu","k":"mots"},{"txt":"artiste","k":"mots"},{"txt":"sorti","k":"mots"},{"txt":"sur","k":"mots"}]},{"n":4,"col":28,"lab":"E7","items":[{"txt":"Le tutu est sur la tortue !","k":"phrases"}]},{"n":5,"col":4,"lab":"L","items":[{"txt":"et","k":"coeur"},{"txt":"Ha ha ! Léa a ri sur la roche.","k":"phrases"}]},{"n":5,"col":5,"lab":"M","items":[{"txt":"et","k":"coeur"},{"txt":"Le chacal est sur la roche.","k":"phrases"}]},{"n":5,"col":6,"lab":"E1","items":[{"txt":"ca","k":"syll"},{"txt":"co","k":"syll"},{"txt":"cu","k":"syll"},{"txt":"ac","k":"syll"},{"txt":"oc","k":"syll"}]},{"n":5,"col":7,"lab":"E2","items":[{"txt":"chu","k":"syll"},{"txt":"ach","k":"syll"},{"txt":"ich","k":"syll"},{"txt":"ha","k":"syll"},{"txt":"ho","k":"syll"},{"txt":"hu","k":"syll"}]},{"n":5,"col":8,"lab":"Ev1","items":[{"txt":"ca","k":"syll"},{"txt":"co","k":"syll"},{"txt":"cu","k":"syll"},{"txt":"ac","k":"syll"},{"txt":"oc","k":"syll"}]},{"n":5,"col":9,"lab":"E3","items":[{"txt":"cure","k":"mots"},{"txt":"coco","k":"mots"},{"txt":"cacao","k":"mots"},{"txt":"carte","k":"mots"},{"txt":"sac","k":"mots"},{"txt":"lac","k":"mots"},{"txt":"Luc","k":"mots"},{"txt":"chute","k":"mots"}]},{"n":5,"col":11,"lab":"Ev2","items":[{"txt":"chu","k":"syll"},{"txt":"ach","k":"syll"},{"txt":"ich","k":"syll"},{"txt":"ha","k":"syll"},{"txt":"ho","k":"syll"},{"txt":"hu","k":"syll"}]},{"n":5,"col":12,"lab":"E4","items":[{"txt":"chute","k":"mots"},{"txt":"ruche","k":"mots"},{"txt":"roche","k":"mots"},{"txt":"riche","k":"mots"},{"txt":"hache","k":"mots"},{"txt":"chacal","k":"mots"},{"txt":"arche","k":"mots"},{"txt":"chic","k":"mots"}]},{"n":5,"col":13,"lab":"Mission","items":[]},{"n":5,"col":16,"lab":"Ev3","items":[{"txt":"cure","k":"mots"},{"txt":"coco","k":"mots"},{"txt":"cacao","k":"mots"},{"txt":"carte","k":"mots"},{"txt":"sac","k":"mots"},{"txt":"lac","k":"mots"},{"txt":"Luc","k":"mots"},{"txt":"chute","k":"mots"}]},{"n":5,"col":18,"lab":"E5","items":[{"txt":"Le chacal est sur la roche.","k":"phrases"}]},{"n":5,"col":21,"lab":"E6","items":[{"txt":"Luc a salé la ruche.","k":"phrases"}]},{"n":5,"col":25,"lab":"Ev4","items":[{"txt":"chute","k":"mots"},{"txt":"ruche","k":"mots"},{"txt":"roche","k":"mots"},{"txt":"riche","k":"mots"},{"txt":"hache","k":"mots"},{"txt":"chacal","k":"mots"},{"txt":"arche","k":"mots"},{"txt":"chic","k":"mots"}]},{"n":5,"col":29,"lab":"E7","items":[{"txt":"La tortue a coché la carte.","k":"phrases"}]},{"n":6,"col":5,"lab":"L","items":[{"txt":"Une mule a mimé une statue !","k":"phrases"}]},{"n":6,"col":6,"lab":"M","items":[{"txt":"Nina a une tomate.","k":"phrases"}]},{"n":6,"col":7,"lab":"E1","items":[{"txt":"na","k":"syll"},{"txt":"ne","k":"syll"},{"txt":"ni","k":"syll"},{"txt":"no","k":"syll"},{"txt":"nu","k":"syll"}]},{"n":6,"col":8,"lab":"E2","items":[{"txt":"me","k":"syll"},{"txt":"mi","k":"syll"},{"txt":"mo","k":"syll"},{"txt":"mu","k":"syll"},{"txt":"numa","k":"syll"},{"txt":"mino","k":"syll"}]},{"n":6,"col":9,"lab":"Ev1","items":[{"txt":"na","k":"syll"},{"txt":"ne","k":"syll"},{"txt":"ni","k":"syll"},{"txt":"no","k":"syll"},{"txt":"nu","k":"syll"}]},{"n":6,"col":10,"lab":"E3","items":[{"txt":"une","k":"mots"},{"txt":"nu","k":"mots"},{"txt":"mur","k":"mots"},{"txt":"mule","k":"mots"},{"txt":"mine","k":"mots"},{"txt":"lune","k":"mots"},{"txt":"lama","k":"mots"},{"txt":"moto","k":"mots"}]},{"n":6,"col":12,"lab":"Ev2","items":[{"txt":"me","k":"syll"},{"txt":"mi","k":"syll"},{"txt":"mo","k":"syll"},{"txt":"mu","k":"syll"},{"txt":"numa","k":"syll"},{"txt":"mino","k":"syll"}]},{"n":6,"col":13,"lab":"E4","items":[{"txt":"tomate","k":"mots"},{"txt":"animal","k":"mots"},{"txt":"amie","k":"mots"},{"txt":"Nina","k":"mots"},{"txt":"mimé","k":"mots"},{"txt":"statue","k":"mots"},{"txt":"nature","k":"mots"},{"txt":"minute","k":"mots"}]},{"n":6,"col":14,"lab":"Mission","items":[]},{"n":6,"col":17,"lab":"Ev3","items":[{"txt":"une","k":"mots"},{"txt":"nu","k":"mots"},{"txt":"mur","k":"mots"},{"txt":"mule","k":"mots"},{"txt":"mine","k":"mots"},{"txt":"lune","k":"mots"},{"txt":"lama","k":"mots"},{"txt":"moto","k":"mots"}]},{"n":6,"col":19,"lab":"E5","items":[{"txt":"Nina a une tomate.","k":"phrases"}]},{"n":6,"col":22,"lab":"E6","items":[{"txt":"Le lama est sur le mur.","k":"phrases"}]},{"n":6,"col":26,"lab":"Ev4","items":[{"txt":"tomate","k":"mots"},{"txt":"animal","k":"mots"},{"txt":"amie","k":"mots"},{"txt":"Nina","k":"mots"},{"txt":"mimé","k":"mots"},{"txt":"statue","k":"mots"},{"txt":"nature","k":"mots"},{"txt":"minute","k":"mots"}]},{"n":6,"col":30,"lab":"E7","items":[{"txt":"Une tortue a mimé la lune.","k":"phrases"}]},{"n":7,"col":6,"lab":"L","items":[{"txt":"elle","k":"coeur"},{"txt":"Le lama est même sur la dune !","k":"phrases"}]},{"n":7,"col":7,"lab":"M","items":[{"txt":"elle","k":"coeur"},{"txt":"Dora a une tête de tortue.","k":"phrases"}]},{"n":7,"col":8,"lab":"E1","items":[{"txt":"fa","k":"syll"},{"txt":"fi","k":"syll"},{"txt":"fu","k":"syll"},{"txt":"fé","k":"syll"},{"txt":"da","k":"syll"}]},{"n":7,"col":9,"lab":"E2","items":[{"txt":"do","k":"syll"},{"txt":"du","k":"syll"},{"txt":"dé","k":"syll"},{"txt":"fê","k":"syll"},{"txt":"mè","k":"syll"},{"txt":"rè","k":"syll"}]},{"n":7,"col":10,"lab":"Ev1","items":[{"txt":"fa","k":"syll"},{"txt":"fi","k":"syll"},{"txt":"fu","k":"syll"},{"txt":"fé","k":"syll"},{"txt":"da","k":"syll"}]},{"n":7,"col":11,"lab":"E3","items":[{"txt":"fée","k":"mots"},{"txt":"fil","k":"mots"},{"txt":"fini","k":"mots"},{"txt":"farine","k":"mots"},{"txt":"fumée","k":"mots"},{"txt":"dame","k":"mots"},{"txt":"dune","k":"mots"},{"txt":"dodo","k":"mots"}]},{"n":7,"col":13,"lab":"Ev2","items":[{"txt":"do","k":"syll"},{"txt":"du","k":"syll"},{"txt":"dé","k":"syll"},{"txt":"fê","k":"syll"},{"txt":"mè","k":"syll"},{"txt":"rè","k":"syll"}]},{"n":7,"col":14,"lab":"E4","items":[{"txt":"fidèle","k":"mots"},{"txt":"défilé","k":"mots"},{"txt":"tête","k":"mots"},{"txt":"fête","k":"mots"},{"txt":"même","k":"mots"},{"txt":"mère","k":"mots"},{"txt":"café","k":"mots"},{"txt":"défi","k":"mots"}]},{"n":7,"col":15,"lab":"Mission","items":[]},{"n":7,"col":18,"lab":"Ev3","items":[{"txt":"fée","k":"mots"},{"txt":"fil","k":"mots"},{"txt":"fini","k":"mots"},{"txt":"farine","k":"mots"},{"txt":"fumée","k":"mots"},{"txt":"dame","k":"mots"},{"txt":"dune","k":"mots"},{"txt":"dodo","k":"mots"}]},{"n":7,"col":20,"lab":"E5","items":[{"txt":"Dora a une tête de tortue.","k":"phrases"}]},{"n":7,"col":23,"lab":"E6","items":[{"txt":"Elle a une tête de tomate.","k":"phrases"}]},{"n":7,"col":27,"lab":"Ev4","items":[{"txt":"fidèle","k":"mots"},{"txt":"défilé","k":"mots"},{"txt":"tête","k":"mots"},{"txt":"fête","k":"mots"},{"txt":"même","k":"mots"},{"txt":"mère","k":"mots"},{"txt":"café","k":"mots"},{"txt":"défi","k":"mots"}]},{"n":7,"col":31,"lab":"E7","items":[{"txt":"Une sardine a mimé la fée.","k":"phrases"}]},{"n":8,"col":7,"lab":"L","items":[{"txt":"à","k":"coeur"},{"txt":"avec","k":"coeur"},{"txt":"La poule a une tulipe sur la tête.","k":"phrases"}]},{"n":8,"col":8,"lab":"M","items":[{"txt":"à","k":"coeur"},{"txt":"avec","k":"coeur"},{"txt":"La poule roule à vélo.","k":"phrases"}]},{"n":8,"col":9,"lab":"E1","items":[{"txt":"va","k":"syll"},{"txt":"vi","k":"syll"},{"txt":"vo","k":"syll"},{"txt":"vu","k":"syll"},{"txt":"ou","k":"syll"}]},{"n":8,"col":10,"lab":"E2","items":[{"txt":"tou","k":"syll"},{"txt":"lou","k":"syll"},{"txt":"vou","k":"syll"},{"txt":"sou","k":"syll"},{"txt":"mou","k":"syll"},{"txt":"chou","k":"syll"}]},{"n":8,"col":11,"lab":"Ev1","items":[{"txt":"va","k":"syll"},{"txt":"vi","k":"syll"},{"txt":"vo","k":"syll"},{"txt":"vu","k":"syll"},{"txt":"ou","k":"syll"}]},{"n":8,"col":12,"lab":"E3","items":[{"txt":"vélo","k":"mots"},{"txt":"vite","k":"mots"},{"txt":"vide","k":"mots"},{"txt":"avale","k":"mots"},{"txt":"volé","k":"mots"},{"txt":"vidéo","k":"mots"},{"txt":"route","k":"mots"},{"txt":"roule","k":"mots"}]},{"n":8,"col":14,"lab":"Ev2","items":[{"txt":"tou","k":"syll"},{"txt":"lou","k":"syll"},{"txt":"vou","k":"syll"},{"txt":"sou","k":"syll"},{"txt":"mou","k":"syll"},{"txt":"chou","k":"syll"}]},{"n":8,"col":15,"lab":"E4","items":[{"txt":"épée","k":"mots"},{"txt":"tulipe","k":"mots"},{"txt":"pédale","k":"mots"},{"txt":"poupée","k":"mots"},{"txt":"mouche","k":"mots"},{"txt":"douche","k":"mots"},{"txt":"chou","k":"mots"},{"txt":"pour","k":"mots"}]},{"n":8,"col":16,"lab":"Mission","items":[]},{"n":8,"col":19,"lab":"Ev3","items":[{"txt":"vélo","k":"mots"},{"txt":"vite","k":"mots"},{"txt":"vide","k":"mots"},{"txt":"avale","k":"mots"},{"txt":"volé","k":"mots"},{"txt":"vidéo","k":"mots"},{"txt":"route","k":"mots"},{"txt":"roule","k":"mots"}]},{"n":8,"col":21,"lab":"E5","items":[{"txt":"La poule roule à vélo.","k":"phrases"}]},{"n":8,"col":24,"lab":"E6","items":[{"txt":"Le pirate a une pipe et une épée.","k":"phrases"}]},{"n":8,"col":28,"lab":"Ev4","items":[{"txt":"épée","k":"mots"},{"txt":"tulipe","k":"mots"},{"txt":"pédale","k":"mots"},{"txt":"poupée","k":"mots"},{"txt":"mouche","k":"mots"},{"txt":"douche","k":"mots"},{"txt":"chou","k":"mots"},{"txt":"pour","k":"mots"}]},{"n":8,"col":32,"lab":"E7","items":[{"txt":"Le chou a vu la mouche.","k":"phrases"}]},{"n":9,"col":8,"lab":"L","items":[{"txt":"dans","k":"coeur"},{"txt":"Le panda a avalé la guitare !","k":"phrases"}]},{"n":9,"col":9,"lab":"M","items":[{"txt":"dans","k":"coeur"},{"txt":"Le panda chante dans la douche.","k":"phrases"}]},{"n":9,"col":10,"lab":"E1","items":[{"txt":"an","k":"syll"},{"txt":"tan","k":"syll"},{"txt":"san","k":"syll"},{"txt":"lan","k":"syll"},{"txt":"man","k":"syll"}]},{"n":9,"col":11,"lab":"E2","items":[{"txt":"ga","k":"syll"},{"txt":"go","k":"syll"},{"txt":"gu","k":"syll"},{"txt":"gue","k":"syll"},{"txt":"gui","k":"syll"},{"txt":"gan","k":"syll"}]},{"n":9,"col":12,"lab":"Ev1","items":[{"txt":"an","k":"syll"},{"txt":"tan","k":"syll"},{"txt":"san","k":"syll"},{"txt":"lan","k":"syll"},{"txt":"man","k":"syll"}]},{"n":9,"col":13,"lab":"E3","items":[{"txt":"panda","k":"mots"},{"txt":"danse","k":"mots"},{"txt":"tante","k":"mots"},{"txt":"mante","k":"mots"},{"txt":"manche","k":"mots"},{"txt":"chante","k":"mots"},{"txt":"canari","k":"mots"},{"txt":"ananas","k":"mots"}]},{"n":9,"col":15,"lab":"Ev2","items":[{"txt":"ga","k":"syll"},{"txt":"go","k":"syll"},{"txt":"gu","k":"syll"},{"txt":"gue","k":"syll"},{"txt":"gui","k":"syll"},{"txt":"gan","k":"syll"}]},{"n":9,"col":16,"lab":"E4","items":[{"txt":"garde","k":"mots"},{"txt":"gala","k":"mots"},{"txt":"gourde","k":"mots"},{"txt":"guêpe","k":"mots"},{"txt":"guitare","k":"mots"},{"txt":"légume","k":"mots"},{"txt":"figue","k":"mots"},{"txt":"guirlande","k":"mots"}]},{"n":9,"col":17,"lab":"Mission","items":[]},{"n":9,"col":20,"lab":"Ev3","items":[{"txt":"panda","k":"mots"},{"txt":"danse","k":"mots"},{"txt":"tante","k":"mots"},{"txt":"mante","k":"mots"},{"txt":"manche","k":"mots"},{"txt":"chante","k":"mots"},{"txt":"canari","k":"mots"},{"txt":"ananas","k":"mots"}]},{"n":9,"col":22,"lab":"E5","items":[{"txt":"Le panda chante dans la douche.","k":"phrases"}]},{"n":9,"col":25,"lab":"E6","items":[{"txt":"La guêpe danse sur la guitare.","k":"phrases"}]},{"n":9,"col":29,"lab":"Ev4","items":[{"txt":"garde","k":"mots"},{"txt":"gala","k":"mots"},{"txt":"gourde","k":"mots"},{"txt":"guêpe","k":"mots"},{"txt":"guitare","k":"mots"},{"txt":"légume","k":"mots"},{"txt":"figue","k":"mots"},{"txt":"guirlande","k":"mots"}]},{"n":9,"col":33,"lab":"E7","items":[{"txt":"L'ananas a une jolie jupe.","k":"phrases"}]},{"n":10,"col":9,"lab":"L","items":[{"txt":"bonbon","k":"coeur"},{"txt":"Le cochon a lavé son pantalon.","k":"phrases"}]},{"n":10,"col":10,"lab":"M","items":[{"txt":"bonbon","k":"coeur"},{"txt":"Le zébu roule à vélo avec le cochon.","k":"phrases"}]},{"n":10,"col":11,"lab":"E1","items":[{"txt":"on","k":"syll"},{"txt":"bon","k":"syll"},{"txt":"ton","k":"syll"},{"txt":"son","k":"syll"},{"txt":"mon","k":"syll"}]},{"n":10,"col":12,"lab":"E2","items":[{"txt":"za","k":"syll"},{"txt":"zo","k":"syll"},{"txt":"zu","k":"syll"},{"txt":"zé","k":"syll"},{"txt":"zi","k":"syll"},{"txt":"zou","k":"syll"}]},{"n":10,"col":13,"lab":"Ev1","items":[{"txt":"on","k":"syll"},{"txt":"bon","k":"syll"},{"txt":"ton","k":"syll"},{"txt":"son","k":"syll"},{"txt":"mon","k":"syll"}]},{"n":10,"col":14,"lab":"E3","items":[{"txt":"non","k":"mots"},{"txt":"bon","k":"mots"},{"txt":"mon","k":"mots"},{"txt":"melon","k":"mots"},{"txt":"cochon","k":"mots"},{"txt":"mouton","k":"mots"},{"txt":"savon","k":"mots"},{"txt":"salon","k":"mots"}]},{"n":10,"col":16,"lab":"Ev2","items":[{"txt":"za","k":"syll"},{"txt":"zo","k":"syll"},{"txt":"zu","k":"syll"},{"txt":"zé","k":"syll"},{"txt":"zi","k":"syll"},{"txt":"zou","k":"syll"}]},{"n":10,"col":17,"lab":"E4","items":[{"txt":"zébu","k":"mots"},{"txt":"zéro","k":"mots"},{"txt":"zone","k":"mots"},{"txt":"zut","k":"mots"},{"txt":"zigzag","k":"mots"},{"txt":"onze","k":"mots"},{"txt":"monde","k":"mots"},{"txt":"ronde","k":"mots"}]},{"n":10,"col":18,"lab":"Mission","items":[]},{"n":10,"col":21,"lab":"Ev3","items":[{"txt":"non","k":"mots"},{"txt":"bon","k":"mots"},{"txt":"mon","k":"mots"},{"txt":"melon","k":"mots"},{"txt":"cochon","k":"mots"},{"txt":"mouton","k":"mots"},{"txt":"savon","k":"mots"},{"txt":"salon","k":"mots"}]},{"n":10,"col":23,"lab":"E5","items":[{"txt":"Le zébu roule à vélo avec le cochon.","k":"phrases"}]},{"n":10,"col":26,"lab":"E6","items":[{"txt":"Le bourdon a bu la soupe de Léon.","k":"phrases"}]},{"n":10,"col":30,"lab":"Ev4","items":[{"txt":"zébu","k":"mots"},{"txt":"zéro","k":"mots"},{"txt":"zone","k":"mots"},{"txt":"zut","k":"mots"},{"txt":"zigzag","k":"mots"},{"txt":"onze","k":"mots"},{"txt":"monde","k":"mots"},{"txt":"ronde","k":"mots"}]},{"n":11,"col":10,"lab":"L","items":[{"txt":"voilà","k":"coeur"},{"txt":"Léon a vêtu le mouton d'une robe noire.","k":"phrases"}]},{"n":11,"col":11,"lab":"M","items":[{"txt":"voilà","k":"coeur"},{"txt":"Le roi a une étoile sur la tête.","k":"phrases"}]},{"n":11,"col":12,"lab":"E1","items":[{"txt":"oi","k":"syll"},{"txt":"moi","k":"syll"},{"txt":"toi","k":"syll"},{"txt":"roi","k":"syll"},{"txt":"loi","k":"syll"}]},{"n":11,"col":13,"lab":"E2","items":[{"txt":"poi","k":"syll"},{"txt":"noi","k":"syll"},{"txt":"foi","k":"syll"},{"txt":"doi","k":"syll"},{"txt":"coi","k":"syll"},{"txt":"choi","k":"syll"}]},{"n":11,"col":14,"lab":"Ev1","items":[{"txt":"oi","k":"syll"},{"txt":"moi","k":"syll"},{"txt":"toi","k":"syll"},{"txt":"roi","k":"syll"},{"txt":"loi","k":"syll"}]},{"n":11,"col":15,"lab":"E3","items":[{"txt":"moi","k":"mots"},{"txt":"toi","k":"mots"},{"txt":"roi","k":"mots"},{"txt":"loi","k":"mots"},{"txt":"oie","k":"mots"},{"txt":"joie","k":"mots"},{"txt":"noir","k":"mots"},{"txt":"soir","k":"mots"}]},{"n":11,"col":17,"lab":"Ev2","items":[{"txt":"poi","k":"syll"},{"txt":"noi","k":"syll"},{"txt":"foi","k":"syll"},{"txt":"doi","k":"syll"},{"txt":"coi","k":"syll"},{"txt":"choi","k":"syll"}]},{"n":11,"col":18,"lab":"E4","items":[{"txt":"toile","k":"mots"},{"txt":"voile","k":"mots"},{"txt":"miroir","k":"mots"},{"txt":"armoire","k":"mots"},{"txt":"mouchoir","k":"mots"},{"txt":"couloir","k":"mots"},{"txt":"histoire","k":"mots"},{"txt":"foie","k":"mots"}]},{"n":11,"col":19,"lab":"Mission","items":[]},{"n":11,"col":22,"lab":"Ev3","items":[{"txt":"moi","k":"mots"},{"txt":"toi","k":"mots"},{"txt":"roi","k":"mots"},{"txt":"loi","k":"mots"},{"txt":"oie","k":"mots"},{"txt":"joie","k":"mots"},{"txt":"noir","k":"mots"},{"txt":"soir","k":"mots"}]},{"n":11,"col":24,"lab":"E5","items":[{"txt":"Le roi a une étoile sur la tête.","k":"phrases"}]},{"n":11,"col":27,"lab":"E6","items":[{"txt":"L'oie a avalé le mouchoir du roi.","k":"phrases"}]},{"n":11,"col":31,"lab":"Ev4","items":[{"txt":"toile","k":"mots"},{"txt":"voile","k":"mots"},{"txt":"miroir","k":"mots"},{"txt":"armoire","k":"mots"},{"txt":"mouchoir","k":"mots"},{"txt":"couloir","k":"mots"},{"txt":"histoire","k":"mots"},{"txt":"foie","k":"mots"}]},{"n":12,"col":11,"lab":"L","items":[{"txt":"aussi","k":"coeur"},{"txt":"lui","k":"coeur"},{"txt":"Lui aussi a sauté sur le radeau !","k":"phrases"}]},{"n":12,"col":12,"lab":"M","items":[{"txt":"aussi","k":"coeur"},{"txt":"lui","k":"coeur"},{"txt":"Le chameau a sauté sur le bateau.","k":"phrases"}]},{"n":12,"col":13,"lab":"E1","items":[{"txt":"au","k":"syll"},{"txt":"eau","k":"syll"},{"txt":"sau","k":"syll"},{"txt":"tau","k":"syll"},{"txt":"pau","k":"syll"}]},{"n":12,"col":14,"lab":"E2","items":[{"txt":"seau","k":"syll"},{"txt":"veau","k":"syll"},{"txt":"cau","k":"syll"},{"txt":"chau","k":"syll"},{"txt":"rau","k":"syll"},{"txt":"lau","k":"syll"}]},{"n":12,"col":15,"lab":"Ev1","items":[{"txt":"au","k":"syll"},{"txt":"eau","k":"syll"},{"txt":"sau","k":"syll"},{"txt":"tau","k":"syll"},{"txt":"pau","k":"syll"}]},{"n":12,"col":16,"lab":"E3","items":[{"txt":"auto","k":"mots"},{"txt":"Paul","k":"mots"},{"txt":"saute","k":"mots"},{"txt":"sauvé","k":"mots"},{"txt":"taupe","k":"mots"},{"txt":"saumon","k":"mots"},{"txt":"jaune","k":"mots"},{"txt":"gauche","k":"mots"}]},{"n":12,"col":18,"lab":"Ev2","items":[{"txt":"seau","k":"syll"},{"txt":"veau","k":"syll"},{"txt":"cau","k":"syll"},{"txt":"chau","k":"syll"},{"txt":"rau","k":"syll"},{"txt":"lau","k":"syll"}]},{"n":12,"col":19,"lab":"E4","items":[{"txt":"chapeau","k":"mots"},{"txt":"manteau","k":"mots"},{"txt":"cadeau","k":"mots"},{"txt":"radeau","k":"mots"},{"txt":"chameau","k":"mots"},{"txt":"taureau","k":"mots"},{"txt":"moineau","k":"mots"},{"txt":"bureau","k":"mots"}]},{"n":12,"col":20,"lab":"Mission","items":[]},{"n":12,"col":23,"lab":"Ev3","items":[{"txt":"auto","k":"mots"},{"txt":"Paul","k":"mots"},{"txt":"saute","k":"mots"},{"txt":"sauvé","k":"mots"},{"txt":"taupe","k":"mots"},{"txt":"saumon","k":"mots"},{"txt":"jaune","k":"mots"},{"txt":"gauche","k":"mots"}]},{"n":12,"col":25,"lab":"E5","items":[{"txt":"Le chameau a sauté sur le bateau.","k":"phrases"}]},{"n":12,"col":28,"lab":"E6","items":[{"txt":"Le taureau a avalé le chapeau de Paul.","k":"phrases"}]},{"n":12,"col":32,"lab":"Ev4","items":[{"txt":"chapeau","k":"mots"},{"txt":"manteau","k":"mots"},{"txt":"cadeau","k":"mots"},{"txt":"radeau","k":"mots"},{"txt":"chameau","k":"mots"},{"txt":"taureau","k":"mots"},{"txt":"moineau","k":"mots"},{"txt":"bureau","k":"mots"}]},{"n":13,"col":12,"lab":"L","items":[{"txt":"il y a","k":"coeur"},{"txt":"toujours","k":"coeur"},{"txt":"Le maçon a lavé son caleçon dans l'eau.","k":"phrases"}]},{"n":13,"col":13,"lab":"M","items":[{"txt":"il y a","k":"coeur"},{"txt":"toujours","k":"coeur"},{"txt":"Il y a une licorne dans le salon.","k":"phrases"}]},{"n":13,"col":14,"lab":"E1","items":[{"txt":"ce","k":"syll"},{"txt":"ci","k":"syll"},{"txt":"cé","k":"syll"},{"txt":"ça","k":"syll"},{"txt":"ço","k":"syll"}]},{"n":13,"col":15,"lab":"E2","items":[{"txt":"py","k":"syll"},{"txt":"my","k":"syll"},{"txt":"osa","k":"syll"},{"txt":"isé","k":"syll"},{"txt":"usé","k":"syll"},{"txt":"ose","k":"syll"}]},{"n":13,"col":16,"lab":"Ev1","items":[{"txt":"ce","k":"syll"},{"txt":"ci","k":"syll"},{"txt":"cé","k":"syll"},{"txt":"ça","k":"syll"},{"txt":"ço","k":"syll"}]},{"n":13,"col":17,"lab":"E3","items":[{"txt":"cela","k":"mots"},{"txt":"cerise","k":"mots"},{"txt":"cinéma","k":"mots"},{"txt":"cire","k":"mots"},{"txt":"face","k":"mots"},{"txt":"sauce","k":"mots"},{"txt":"pouce","k":"mots"},{"txt":"puce","k":"mots"}]},{"n":13,"col":19,"lab":"Ev2","items":[{"txt":"py","k":"syll"},{"txt":"my","k":"syll"},{"txt":"osa","k":"syll"},{"txt":"isé","k":"syll"},{"txt":"usé","k":"syll"},{"txt":"ose","k":"syll"}]},{"n":13,"col":20,"lab":"E4","items":[{"txt":"pyjama","k":"mots"},{"txt":"rose","k":"mots"},{"txt":"vase","k":"mots"},{"txt":"fusée","k":"mots"},{"txt":"poison","k":"mots"},{"txt":"oiseau","k":"mots"},{"txt":"tisane","k":"mots"},{"txt":"mimosa","k":"mots"}]},{"n":13,"col":21,"lab":"Mission","items":[]},{"n":13,"col":24,"lab":"Ev3","items":[{"txt":"cela","k":"mots"},{"txt":"cerise","k":"mots"},{"txt":"cinéma","k":"mots"},{"txt":"cire","k":"mots"},{"txt":"face","k":"mots"},{"txt":"sauce","k":"mots"},{"txt":"pouce","k":"mots"},{"txt":"puce","k":"mots"}]},{"n":13,"col":26,"lab":"E5","items":[{"txt":"Il y a une licorne dans le salon.","k":"phrases"}]},{"n":13,"col":29,"lab":"E6","items":[{"txt":"Le garçon a une cerise sur la tête.","k":"phrases"}]},{"n":13,"col":33,"lab":"Ev4","items":[{"txt":"pyjama","k":"mots"},{"txt":"rose","k":"mots"},{"txt":"vase","k":"mots"},{"txt":"fusée","k":"mots"},{"txt":"poison","k":"mots"},{"txt":"oiseau","k":"mots"},{"txt":"tisane","k":"mots"},{"txt":"mimosa","k":"mots"}]},{"n":14,"col":13,"lab":"L","items":[{"txt":"quand","k":"coeur"},{"txt":"quoi","k":"coeur"},{"txt":"Qui a volé le brocoli de Zoé ?","k":"phrases"}]},{"n":14,"col":14,"lab":"M","items":[{"txt":"quand","k":"coeur"},{"txt":"quoi","k":"coeur"},{"txt":"Le koala saute sur la branche de l'arbre.","k":"phrases"}]},{"n":14,"col":15,"lab":"E1","items":[{"txt":"qui","k":"syll"},{"txt":"que","k":"syll"},{"txt":"qué","k":"syll"},{"txt":"ka","k":"syll"},{"txt":"ko","k":"syll"}]},{"n":14,"col":16,"lab":"E2","items":[{"txt":"bru","k":"syll"},{"txt":"bla","k":"syll"},{"txt":"ble","k":"syll"},{"txt":"bli","k":"syll"},{"txt":"blo","k":"syll"},{"txt":"blé","k":"syll"}]},{"n":14,"col":17,"lab":"Ev1","items":[{"txt":"qui","k":"syll"},{"txt":"que","k":"syll"},{"txt":"qué","k":"syll"},{"txt":"ka","k":"syll"},{"txt":"ko","k":"syll"}]},{"n":14,"col":18,"lab":"E3","items":[{"txt":"que","k":"mots"},{"txt":"qui","k":"mots"},{"txt":"ski","k":"mots"},{"txt":"kilo","k":"mots"},{"txt":"koala","k":"mots"},{"txt":"kaki","k":"mots"},{"txt":"képi","k":"mots"},{"txt":"karaté","k":"mots"}]},{"n":14,"col":20,"lab":"Ev2","items":[{"txt":"bru","k":"syll"},{"txt":"bla","k":"syll"},{"txt":"ble","k":"syll"},{"txt":"bli","k":"syll"},{"txt":"blo","k":"syll"},{"txt":"blé","k":"syll"}]},{"n":14,"col":21,"lab":"E4","items":[{"txt":"cobra","k":"mots"},{"txt":"sabre","k":"mots"},{"txt":"branche","k":"mots"},{"txt":"blé","k":"mots"},{"txt":"blouse","k":"mots"},{"txt":"table","k":"mots"},{"txt":"sable","k":"mots"},{"txt":"cartable","k":"mots"}]},{"n":14,"col":22,"lab":"Mission","items":[]},{"n":14,"col":25,"lab":"Ev3","items":[{"txt":"que","k":"mots"},{"txt":"qui","k":"mots"},{"txt":"ski","k":"mots"},{"txt":"kilo","k":"mots"},{"txt":"koala","k":"mots"},{"txt":"kaki","k":"mots"},{"txt":"képi","k":"mots"},{"txt":"karaté","k":"mots"}]},{"n":14,"col":27,"lab":"E5","items":[{"txt":"Le koala saute sur la branche de l'arbre.","k":"phrases"}]},{"n":14,"col":30,"lab":"E6","items":[{"txt":"Le kangourou a son casque et son masque.","k":"phrases"}]},{"n":15,"col":14,"lab":"L","items":[{"txt":"jamais","k":"coeur"},{"txt":"mais","k":"coeur"},{"txt":"Le phoque n'a jamais mangé d'orange.","k":"phrases"}]},{"n":15,"col":15,"lab":"M","items":[{"txt":"jamais","k":"coeur"},{"txt":"mais","k":"coeur"},{"txt":"Le phoque mange une orange.","k":"phrases"}]},{"n":15,"col":16,"lab":"E1","items":[{"txt":"ge","k":"syll"},{"txt":"gi","k":"syll"},{"txt":"gé","k":"syll"},{"txt":"lai","k":"syll"},{"txt":"mai","k":"syll"}]},{"n":15,"col":17,"lab":"E2","items":[{"txt":"chai","k":"syll"},{"txt":"pha","k":"syll"},{"txt":"phe","k":"syll"},{"txt":"phi","k":"syll"},{"txt":"pho","k":"syll"},{"txt":"phu","k":"syll"}]},{"n":15,"col":18,"lab":"Ev1","items":[{"txt":"ge","k":"syll"},{"txt":"gi","k":"syll"},{"txt":"gé","k":"syll"},{"txt":"lai","k":"syll"},{"txt":"mai","k":"syll"}]},{"n":15,"col":19,"lab":"E3","items":[{"txt":"rouge","k":"mots"},{"txt":"page","k":"mots"},{"txt":"cage","k":"mots"},{"txt":"nage","k":"mots"},{"txt":"image","k":"mots"},{"txt":"nuage","k":"mots"},{"txt":"orage","k":"mots"},{"txt":"mange","k":"mots"}]},{"n":15,"col":21,"lab":"Ev2","items":[{"txt":"chai","k":"syll"},{"txt":"pha","k":"syll"},{"txt":"phe","k":"syll"},{"txt":"phi","k":"syll"},{"txt":"pho","k":"syll"},{"txt":"phu","k":"syll"}]},{"n":15,"col":22,"lab":"E4","items":[{"txt":"chaise","k":"mots"},{"txt":"fontaine","k":"mots"},{"txt":"phare","k":"mots"},{"txt":"photo","k":"mots"},{"txt":"phoque","k":"mots"},{"txt":"téléphone","k":"mots"},{"txt":"Sophie","k":"mots"},{"txt":"aile","k":"mots"}]},{"n":15,"col":23,"lab":"Mission","items":[]},{"n":15,"col":26,"lab":"Ev3","items":[{"txt":"rouge","k":"mots"},{"txt":"page","k":"mots"},{"txt":"cage","k":"mots"},{"txt":"nage","k":"mots"},{"txt":"image","k":"mots"},{"txt":"nuage","k":"mots"},{"txt":"orage","k":"mots"},{"txt":"mange","k":"mots"}]},{"n":15,"col":28,"lab":"E5","items":[{"txt":"Le phoque mange une orange.","k":"phrases"}]},{"n":15,"col":31,"lab":"E6","items":[{"txt":"La girafe a sauté sur la chaise.","k":"phrases"}]},{"n":16,"col":15,"lab":"L","items":[{"txt":"cinq","k":"coeur"},{"txt":"Le lutin danse dans le jardin.","k":"phrases"}]},{"n":16,"col":16,"lab":"M","items":[{"txt":"cinq","k":"coeur"},{"txt":"Le singe a lavé son linge dans la baignoire.","k":"phrases"}]},{"n":16,"col":17,"lab":"E1","items":[{"txt":"gna","k":"syll"},{"txt":"gne","k":"syll"},{"txt":"gni","k":"syll"},{"txt":"gno","k":"syll"},{"txt":"gnu","k":"syll"}]},{"n":16,"col":18,"lab":"E2","items":[{"txt":"sin","k":"syll"},{"txt":"tin","k":"syll"},{"txt":"rin","k":"syll"},{"txt":"din","k":"syll"},{"txt":"min","k":"syll"},{"txt":"chin","k":"syll"}]},{"n":16,"col":19,"lab":"Ev1","items":[{"txt":"gna","k":"syll"},{"txt":"gne","k":"syll"},{"txt":"gni","k":"syll"},{"txt":"gno","k":"syll"},{"txt":"gnu","k":"syll"}]},{"n":16,"col":20,"lab":"E3","items":[{"txt":"vigne","k":"mots"},{"txt":"ligne","k":"mots"},{"txt":"signe","k":"mots"},{"txt":"gagne","k":"mots"},{"txt":"cygne","k":"mots"},{"txt":"agneau","k":"mots"},{"txt":"montagne","k":"mots"},{"txt":"baignoire","k":"mots"}]},{"n":16,"col":22,"lab":"Ev2","items":[{"txt":"sin","k":"syll"},{"txt":"tin","k":"syll"},{"txt":"rin","k":"syll"},{"txt":"din","k":"syll"},{"txt":"min","k":"syll"},{"txt":"chin","k":"syll"}]},{"n":16,"col":23,"lab":"E4","items":[{"txt":"magasin","k":"mots"},{"txt":"lutin","k":"mots"},{"txt":"dindon","k":"mots"},{"txt":"dauphin","k":"mots"},{"txt":"singe","k":"mots"},{"txt":"linge","k":"mots"},{"txt":"pinceau","k":"mots"},{"txt":"sapin","k":"mots"}]},{"n":16,"col":24,"lab":"Mission","items":[]},{"n":16,"col":27,"lab":"Ev3","items":[{"txt":"vigne","k":"mots"},{"txt":"ligne","k":"mots"},{"txt":"signe","k":"mots"},{"txt":"gagne","k":"mots"},{"txt":"cygne","k":"mots"},{"txt":"agneau","k":"mots"},{"txt":"montagne","k":"mots"},{"txt":"baignoire","k":"mots"}]},{"n":16,"col":29,"lab":"E5","items":[{"txt":"Le singe a lavé son linge dans la baignoire.","k":"phrases"}]},{"n":16,"col":32,"lab":"E6","items":[{"txt":"L'araignée a gagné une bagnole.","k":"phrases"}]},{"n":17,"col":16,"lab":"L","items":[{"txt":"chez","k":"coeur"},{"txt":"Il y a des baguettes dans la cachette de Léo.","k":"phrases"}]},{"n":17,"col":17,"lab":"M","items":[{"txt":"chez","k":"coeur"},{"txt":"La chouette a des lunettes et une casquette.","k":"phrases"}]},{"n":17,"col":18,"lab":"E1","items":[{"txt":"ette","k":"syll"},{"txt":"bette","k":"syll"},{"txt":"cette","k":"syll"},{"txt":"dette","k":"syll"},{"txt":"lette","k":"syll"}]},{"n":17,"col":19,"lab":"E2","items":[{"txt":"les","k":"syll"},{"txt":"des","k":"syll"},{"txt":"mes","k":"syll"},{"txt":"tes","k":"syll"},{"txt":"ses","k":"syll"},{"txt":"ces","k":"syll"}]},{"n":17,"col":20,"lab":"Ev1","items":[{"txt":"ette","k":"syll"},{"txt":"bette","k":"syll"},{"txt":"cette","k":"syll"},{"txt":"dette","k":"syll"},{"txt":"lette","k":"syll"}]},{"n":17,"col":21,"lab":"E3","items":[{"txt":"chouette","k":"mots"},{"txt":"raquette","k":"mots"},{"txt":"baguette","k":"mots"},{"txt":"lunette","k":"mots"},{"txt":"fourchette","k":"mots"},{"txt":"casquette","k":"mots"},{"txt":"omelette","k":"mots"},{"txt":"cachette","k":"mots"}]},{"n":17,"col":23,"lab":"Ev2","items":[{"txt":"les","k":"syll"},{"txt":"des","k":"syll"},{"txt":"mes","k":"syll"},{"txt":"tes","k":"syll"},{"txt":"ses","k":"syll"},{"txt":"ces","k":"syll"}]},{"n":17,"col":24,"lab":"E4","items":[{"txt":"palette","k":"mots"},{"txt":"cette","k":"mots"},{"txt":"les","k":"mots"},{"txt":"des","k":"mots"},{"txt":"mes","k":"mots"},{"txt":"tes","k":"mots"},{"txt":"ses","k":"mots"},{"txt":"ces","k":"mots"}]},{"n":17,"col":25,"lab":"Mission","items":[]},{"n":17,"col":28,"lab":"Ev3","items":[{"txt":"chouette","k":"mots"},{"txt":"raquette","k":"mots"},{"txt":"baguette","k":"mots"},{"txt":"lunette","k":"mots"},{"txt":"fourchette","k":"mots"},{"txt":"casquette","k":"mots"},{"txt":"omelette","k":"mots"},{"txt":"cachette","k":"mots"}]},{"n":17,"col":30,"lab":"E5","items":[{"txt":"La chouette a des lunettes et une casquette.","k":"phrases"}]},{"n":17,"col":33,"lab":"E6","items":[{"txt":"Le cochon a lavé ses lunettes dans la baignoire.","k":"phrases"}]},{"n":18,"col":17,"lab":"L","items":[{"txt":"sept","k":"coeur"},{"txt":"huit","k":"coeur"},{"txt":"Dans la maison de Zoé, il y a des tortues, des phoques et des pirates !","k":"phrases"}]},{"n":18,"col":18,"lab":"M","items":[{"txt":"sept","k":"coeur"},{"txt":"huit","k":"coeur"},{"txt":"Le pirate a lavé ses robes dans la fontaine.","k":"phrases"}]},{"n":18,"col":19,"lab":"E1","items":[{"txt":"es","k":"syll"},{"txt":"les","k":"syll"},{"txt":"des","k":"syll"},{"txt":"ces","k":"syll"},{"txt":"robes","k":"syll"}]},{"n":18,"col":20,"lab":"E2","items":[{"txt":"lunes","k":"syll"},{"txt":"rues","k":"syll"},{"txt":"tartes","k":"syll"},{"txt":"poules","k":"syll"}]},{"n":18,"col":21,"lab":"Ev1","items":[{"txt":"es","k":"syll"},{"txt":"les","k":"syll"},{"txt":"des","k":"syll"},{"txt":"ces","k":"syll"},{"txt":"robes","k":"syll"}]},{"n":18,"col":22,"lab":"E3","items":[{"txt":"robes","k":"mots"},{"txt":"lunes","k":"mots"},{"txt":"tortues","k":"mots"},{"txt":"tartes","k":"mots"},{"txt":"poules","k":"mots"},{"txt":"girafes","k":"mots"},{"txt":"cerises","k":"mots"},{"txt":"fusées","k":"mots"}]},{"n":18,"col":24,"lab":"Ev2","items":[{"txt":"lunes","k":"syll"},{"txt":"rues","k":"syll"},{"txt":"tartes","k":"syll"},{"txt":"poules","k":"syll"}]},{"n":18,"col":25,"lab":"E4","items":[{"txt":"tartes","k":"mots"},{"txt":"poules","k":"mots"},{"txt":"girafes","k":"mots"},{"txt":"cerises","k":"mots"},{"txt":"fusées","k":"mots"},{"txt":"pirates","k":"mots"},{"txt":"sardines","k":"mots"},{"txt":"tu es","k":"mots"}]},{"n":18,"col":26,"lab":"Mission","items":[]},{"n":18,"col":29,"lab":"Ev3","items":[{"txt":"robes","k":"mots"},{"txt":"lunes","k":"mots"},{"txt":"tortues","k":"mots"},{"txt":"tartes","k":"mots"},{"txt":"poules","k":"mots"},{"txt":"girafes","k":"mots"},{"txt":"cerises","k":"mots"},{"txt":"fusées","k":"mots"}]},{"n":18,"col":31,"lab":"E5","items":[{"txt":"Le pirate a lavé ses robes dans la fontaine.","k":"phrases"}]},{"n":19,"col":18,"lab":"L","items":[{"txt":"deux","k":"coeur"},{"txt":"trois","k":"coeur"},{"txt":"quatre","k":"coeur"},{"txt":"Le dragon a avalé quatre wagons !","k":"phrases"}]},{"n":19,"col":19,"lab":"M","items":[{"txt":"deux","k":"coeur"},{"txt":"trois","k":"coeur"},{"txt":"quatre","k":"coeur"},{"txt":"Le kiwi a mangé l'œuf de la poule.","k":"phrases"}]},{"n":19,"col":20,"lab":"E1","items":[{"txt":"eu","k":"syll"},{"txt":"peu","k":"syll"},{"txt":"feu","k":"syll"},{"txt":"leu","k":"syll"},{"txt":"meu","k":"syll"}]},{"n":19,"col":21,"lab":"E2","items":[{"txt":"ox","k":"syll"},{"txt":"ux","k":"syll"},{"txt":"wa","k":"syll"},{"txt":"we","k":"syll"},{"txt":"wi","k":"syll"},{"txt":"wo","k":"syll"}]},{"n":19,"col":22,"lab":"Ev1","items":[{"txt":"eu","k":"syll"},{"txt":"peu","k":"syll"},{"txt":"feu","k":"syll"},{"txt":"leu","k":"syll"},{"txt":"meu","k":"syll"}]},{"n":19,"col":23,"lab":"E3","items":[{"txt":"peu","k":"mots"},{"txt":"feu","k":"mots"},{"txt":"bleu","k":"mots"},{"txt":"jeu","k":"mots"},{"txt":"jeudi","k":"mots"},{"txt":"heure","k":"mots"},{"txt":"fleur","k":"mots"},{"txt":"leur","k":"mots"}]},{"n":19,"col":25,"lab":"Ev2","items":[{"txt":"ox","k":"syll"},{"txt":"ux","k":"syll"},{"txt":"wa","k":"syll"},{"txt":"we","k":"syll"},{"txt":"wi","k":"syll"},{"txt":"wo","k":"syll"}]},{"n":19,"col":26,"lab":"E4","items":[{"txt":"taxi","k":"mots"},{"txt":"box","k":"mots"},{"txt":"fixe","k":"mots"},{"txt":"six","k":"mots"},{"txt":"dix","k":"mots"},{"txt":"wagon","k":"mots"},{"txt":"kiwi","k":"mots"},{"txt":"wapiti","k":"mots"}]},{"n":19,"col":27,"lab":"Mission","items":[]},{"n":19,"col":30,"lab":"Ev3","items":[{"txt":"peu","k":"mots"},{"txt":"feu","k":"mots"},{"txt":"bleu","k":"mots"},{"txt":"jeu","k":"mots"},{"txt":"jeudi","k":"mots"},{"txt":"heure","k":"mots"},{"txt":"fleur","k":"mots"},{"txt":"leur","k":"mots"}]},{"n":19,"col":32,"lab":"E5","items":[{"txt":"Le kiwi a mangé l'œuf de la poule.","k":"phrases"}]},{"n":20,"col":19,"lab":"L","items":[{"txt":"ville","k":"coeur"},{"txt":"mille","k":"coeur"},{"txt":"Alain a une coquille sur la tête.","k":"phrases"}]},{"n":20,"col":20,"lab":"M","items":[{"txt":"ville","k":"coeur"},{"txt":"mille","k":"coeur"},{"txt":"Le gorille a mangé le pain de la fille.","k":"phrases"}]},{"n":20,"col":21,"lab":"E1","items":[{"txt":"oin","k":"syll"},{"txt":"loin","k":"syll"},{"txt":"coin","k":"syll"},{"txt":"foin","k":"syll"},{"txt":"soin","k":"syll"}]},{"n":20,"col":22,"lab":"E2","items":[{"txt":"train","k":"syll"},{"txt":"bain","k":"syll"},{"txt":"ill","k":"syll"},{"txt":"fille","k":"syll"},{"txt":"bille","k":"syll"},{"txt":"quille","k":"syll"}]},{"n":20,"col":23,"lab":"Ev1","items":[{"txt":"oin","k":"syll"},{"txt":"loin","k":"syll"},{"txt":"coin","k":"syll"},{"txt":"foin","k":"syll"},{"txt":"soin","k":"syll"}]},{"n":20,"col":24,"lab":"E3","items":[{"txt":"loin","k":"mots"},{"txt":"coin","k":"mots"},{"txt":"soin","k":"mots"},{"txt":"pain","k":"mots"},{"txt":"main","k":"mots"},{"txt":"train","k":"mots"},{"txt":"bain","k":"mots"},{"txt":"demain","k":"mots"}]},{"n":20,"col":26,"lab":"Ev2","items":[{"txt":"train","k":"syll"},{"txt":"bain","k":"syll"},{"txt":"ill","k":"syll"},{"txt":"fille","k":"syll"},{"txt":"bille","k":"syll"},{"txt":"quille","k":"syll"}]},{"n":20,"col":27,"lab":"E4","items":[{"txt":"fille","k":"mots"},{"txt":"famille","k":"mots"},{"txt":"bille","k":"mots"},{"txt":"chenille","k":"mots"},{"txt":"gorille","k":"mots"},{"txt":"coquille","k":"mots"},{"txt":"vanille","k":"mots"},{"txt":"grille","k":"mots"}]},{"n":20,"col":28,"lab":"Mission","items":[]},{"n":20,"col":31,"lab":"Ev3","items":[{"txt":"loin","k":"mots"},{"txt":"coin","k":"mots"},{"txt":"soin","k":"mots"},{"txt":"pain","k":"mots"},{"txt":"main","k":"mots"},{"txt":"train","k":"mots"},{"txt":"bain","k":"mots"},{"txt":"demain","k":"mots"}]},{"n":20,"col":33,"lab":"E5","items":[{"txt":"Le gorille a mangé le pain de la fille.","k":"phrases"}]},{"n":21,"col":20,"lab":"L","items":[{"txt":"homme","k":"coeur"},{"txt":"La grenouille a gagné à la natation.","k":"phrases"}]},{"n":21,"col":21,"lab":"M","items":[{"txt":"homme","k":"coeur"},{"txt":"Le magicien a bu la potion de la grenouille.","k":"phrases"}]},{"n":21,"col":22,"lab":"E1","items":[{"txt":"ien","k":"syll"},{"txt":"bien","k":"syll"},{"txt":"rien","k":"syll"},{"txt":"chien","k":"syll"},{"txt":"tien","k":"syll"}]},{"n":21,"col":23,"lab":"E2","items":[{"txt":"ution","k":"syll"},{"txt":"ouil","k":"syll"},{"txt":"ouille","k":"syll"},{"txt":"fouille","k":"syll"},{"txt":"nouille","k":"syll"},{"txt":"mouille","k":"syll"}]},{"n":21,"col":24,"lab":"Ev1","items":[{"txt":"ien","k":"syll"},{"txt":"bien","k":"syll"},{"txt":"rien","k":"syll"},{"txt":"chien","k":"syll"},{"txt":"tien","k":"syll"}]},{"n":21,"col":25,"lab":"E3","items":[{"txt":"chien","k":"mots"},{"txt":"bien","k":"mots"},{"txt":"rien","k":"mots"},{"txt":"musicien","k":"mots"},{"txt":"magicien","k":"mots"},{"txt":"martien","k":"mots"},{"txt":"lion","k":"mots"},{"txt":"piano","k":"mots"}]},{"n":21,"col":27,"lab":"Ev2","items":[{"txt":"ution","k":"syll"},{"txt":"ouil","k":"syll"},{"txt":"ouille","k":"syll"},{"txt":"fouille","k":"syll"},{"txt":"nouille","k":"syll"},{"txt":"mouille","k":"syll"}]},{"n":21,"col":28,"lab":"E4","items":[{"txt":"potion","k":"mots"},{"txt":"fouille","k":"mots"},{"txt":"nouille","k":"mots"},{"txt":"grenouille","k":"mots"},{"txt":"citrouille","k":"mots"},{"txt":"bouillon","k":"mots"},{"txt":"mouillé","k":"mots"},{"txt":"brouillon","k":"mots"}]},{"n":21,"col":29,"lab":"Mission","items":[]},{"n":21,"col":32,"lab":"Ev3","items":[{"txt":"chien","k":"mots"},{"txt":"bien","k":"mots"},{"txt":"rien","k":"mots"},{"txt":"musicien","k":"mots"},{"txt":"magicien","k":"mots"},{"txt":"martien","k":"mots"},{"txt":"lion","k":"mots"},{"txt":"piano","k":"mots"}]},{"n":22,"col":21,"lab":"L","items":[{"txt":"œil","k":"coeur"},{"txt":"faim","k":"coeur"},{"txt":"Le chien a l'œil rouge.","k":"phrases"}]},{"n":22,"col":22,"lab":"M","items":[{"txt":"œil","k":"coeur"},{"txt":"faim","k":"coeur"},{"txt":"L'écureuil a gagné une médaille.","k":"phrases"}]},{"n":22,"col":23,"lab":"E1","items":[{"txt":"aill","k":"syll"},{"txt":"paille","k":"syll"},{"txt":"taille","k":"syll"},{"txt":"maille","k":"syll"},{"txt":"baille","k":"syll"}]},{"n":22,"col":24,"lab":"E2","items":[{"txt":"caille","k":"syll"},{"txt":"faille","k":"syll"},{"txt":"euil","k":"syll"},{"txt":"feuil","k":"syll"},{"txt":"seuil","k":"syll"},{"txt":"deuil","k":"syll"}]},{"n":22,"col":25,"lab":"Ev1","items":[{"txt":"aill","k":"syll"},{"txt":"paille","k":"syll"},{"txt":"taille","k":"syll"},{"txt":"maille","k":"syll"},{"txt":"baille","k":"syll"}]},{"n":22,"col":26,"lab":"E3","items":[{"txt":"paille","k":"mots"},{"txt":"taille","k":"mots"},{"txt":"médaille","k":"mots"},{"txt":"bataille","k":"mots"},{"txt":"muraille","k":"mots"},{"txt":"volaille","k":"mots"},{"txt":"canaille","k":"mots"},{"txt":"feuille","k":"mots"}]},{"n":22,"col":28,"lab":"Ev2","items":[{"txt":"caille","k":"syll"},{"txt":"faille","k":"syll"},{"txt":"euil","k":"syll"},{"txt":"feuil","k":"syll"},{"txt":"seuil","k":"syll"},{"txt":"deuil","k":"syll"}]},{"n":22,"col":29,"lab":"E4","items":[{"txt":"muraille","k":"mots"},{"txt":"volaille","k":"mots"},{"txt":"canaille","k":"mots"},{"txt":"feuille","k":"mots"},{"txt":"écureuil","k":"mots"},{"txt":"fauteuil","k":"mots"},{"txt":"chevreuil","k":"mots"},{"txt":"seuil","k":"mots"}]},{"n":22,"col":30,"lab":"Mission","items":[]},{"n":22,"col":33,"lab":"Ev3","items":[{"txt":"paille","k":"mots"},{"txt":"taille","k":"mots"},{"txt":"médaille","k":"mots"},{"txt":"bataille","k":"mots"},{"txt":"muraille","k":"mots"},{"txt":"volaille","k":"mots"},{"txt":"canaille","k":"mots"},{"txt":"feuille","k":"mots"}]},{"n":23,"col":22,"lab":"L","items":[{"txt":"temps","k":"coeur"},{"txt":"vingt","k":"coeur"},{"txt":"doigt","k":"coeur"},{"txt":"yeux","k":"coeur"},{"txt":"Le yéti a vingt doigts et des yeux jaunes.","k":"phrases"}]},{"n":23,"col":23,"lab":"M","items":[{"txt":"temps","k":"coeur"},{"txt":"vingt","k":"coeur"},{"txt":"doigt","k":"coeur"},{"txt":"yeux","k":"coeur"},{"txt":"Le petit renard a des lunettes grises.","k":"phrases"}]},{"n":23,"col":24,"lab":"E1","items":[{"txt":"ya","k":"syll"},{"txt":"yo","k":"syll"},{"txt":"yeu","k":"syll"},{"txt":"ay","k":"syll"},{"txt":"oy","k":"syll"}]},{"n":23,"col":25,"lab":"E2","items":[{"txt":"yo","k":"syll"},{"txt":"yeu","k":"syll"},{"txt":"ay","k":"syll"},{"txt":"oy","k":"syll"},{"txt":"ayon","k":"syll"},{"txt":"oyeu","k":"syll"}]},{"n":23,"col":26,"lab":"Ev1","items":[{"txt":"ya","k":"syll"},{"txt":"yo","k":"syll"},{"txt":"yeu","k":"syll"},{"txt":"ay","k":"syll"},{"txt":"oy","k":"syll"}]},{"n":23,"col":27,"lab":"E3","items":[{"txt":"yoyo","k":"mots"},{"txt":"yoga","k":"mots"},{"txt":"yéti","k":"mots"},{"txt":"crayon","k":"mots"},{"txt":"rayon","k":"mots"},{"txt":"voyage","k":"mots"},{"txt":"joyeux","k":"mots"},{"txt":"gris","k":"mots"}]},{"n":23,"col":29,"lab":"Ev2","items":[{"txt":"yo","k":"syll"},{"txt":"yeu","k":"syll"},{"txt":"ay","k":"syll"},{"txt":"oy","k":"syll"},{"txt":"ayon","k":"syll"},{"txt":"oyeu","k":"syll"}]},{"n":23,"col":30,"lab":"E4","items":[{"txt":"lourd","k":"mots"},{"txt":"lourde","k":"mots"},{"txt":"renard","k":"mots"},{"txt":"renarde","k":"mots"},{"txt":"loup","k":"mots"},{"txt":"louve","k":"mots"},{"txt":"chat","k":"mots"},{"txt":"chaton","k":"mots"}]},{"n":23,"col":31,"lab":"Mission","items":[]},{"n":24,"col":23,"lab":"L","items":[{"txt":"femme","k":"coeur"},{"txt":"Le pirate a la flemme de lire.","k":"phrases"}]},{"n":24,"col":24,"lab":"M","items":[{"txt":"femme","k":"coeur"},{"txt":"Le renne a une antenne sur la tête.","k":"phrases"}]},{"n":24,"col":25,"lab":"E1","items":[{"txt":"enne","k":"syll"},{"txt":"emme","k":"syll"},{"txt":"tenne","k":"syll"},{"txt":"benne","k":"syll"},{"txt":"renne","k":"syll"}]},{"n":24,"col":26,"lab":"E2","items":[{"txt":"flemme","k":"syll"},{"txt":"cho","k":"syll"},{"txt":"chœ","k":"syll"},{"txt":"chor","k":"syll"}]},{"n":24,"col":27,"lab":"Ev1","items":[{"txt":"enne","k":"syll"},{"txt":"emme","k":"syll"},{"txt":"tenne","k":"syll"},{"txt":"benne","k":"syll"},{"txt":"renne","k":"syll"}]},{"n":24,"col":28,"lab":"E3","items":[{"txt":"antenne","k":"mots"},{"txt":"renne","k":"mots"},{"txt":"tennis","k":"mots"},{"txt":"flemme","k":"mots"},{"txt":"femme","k":"mots"},{"txt":"chorale","k":"mots"},{"txt":"orchestre","k":"mots"},{"txt":"chœur","k":"mots"}]},{"n":24,"col":30,"lab":"Ev2","items":[{"txt":"flemme","k":"syll"},{"txt":"cho","k":"syll"},{"txt":"chœ","k":"syll"},{"txt":"chor","k":"syll"}]},{"n":24,"col":31,"lab":"E4","items":[{"txt":"renne","k":"mots"},{"txt":"tennis","k":"mots"},{"txt":"flemme","k":"mots"},{"txt":"femme","k":"mots"},{"txt":"chorale","k":"mots"},{"txt":"orchestre","k":"mots"},{"txt":"chœur","k":"mots"},{"txt":"écho","k":"mots"}]},{"n":24,"col":32,"lab":"Mission","items":[]},{"n":25,"col":24,"lab":"L","items":[{"txt":"un","k":"coeur"},{"txt":"Sur la scène, un chien joue du piano.","k":"phrases"}]},{"n":25,"col":25,"lab":"M","items":[{"txt":"un","k":"coeur"},{"txt":"Un koala brun nage dans la piscine.","k":"phrases"}]},{"n":25,"col":26,"lab":"E1","items":[{"txt":"sca","k":"syll"},{"txt":"sco","k":"syll"},{"txt":"scu","k":"syll"},{"txt":"sci","k":"syll"},{"txt":"scé","k":"syll"}]},{"n":25,"col":27,"lab":"E2","items":[{"txt":"un","k":"syll"},{"txt":"brun","k":"syll"},{"txt":"lun","k":"syll"},{"txt":"chacun","k":"syll"}]},{"n":25,"col":28,"lab":"Ev1","items":[{"txt":"sca","k":"syll"},{"txt":"sco","k":"syll"},{"txt":"scu","k":"syll"},{"txt":"sci","k":"syll"},{"txt":"scé","k":"syll"}]},{"n":25,"col":29,"lab":"E3","items":[{"txt":"scie","k":"mots"},{"txt":"scène","k":"mots"},{"txt":"piscine","k":"mots"},{"txt":"un","k":"mots"},{"txt":"brun","k":"mots"},{"txt":"lundi","k":"mots"},{"txt":"chacun","k":"mots"}]},{"n":25,"col":31,"lab":"Ev2","items":[{"txt":"un","k":"syll"},{"txt":"brun","k":"syll"},{"txt":"lun","k":"syll"},{"txt":"chacun","k":"syll"}]},{"n":25,"col":32,"lab":"E4","items":[{"txt":"Un koala brun nage dans la piscine.","k":"phrases"},{"txt":"Un lutin brun a une scie.","k":"phrases"}]},{"n":25,"col":33,"lab":"Mission","items":[]}]};
+const VOW='aeiouyéèêàœ';
+const TILES=[['ch',5,'c'],['ou',8,'v'],['an',9,'v'],['gu',9,'c'],['on',10,'v'],['oi',11,'v'],['au',12,'v'],['eau',12,'v'],['qu',14,'c'],['br',14,'c'],['bl',14,'c'],['ge',15,'c'],['ai',15,'v'],['ph',15,'c'],['gn',16,'c'],['in',16,'v'],['ett',17,'c'],['es',17,'v'],['eu',19,'v'],['œu',19,'v'],['oin',20,'v'],['ain',20,'v'],['ill',20,'c'],['ien',21,'v'],['tion',21,'c'],['ouil',21,'c'],['aill',22,'c'],['euil',22,'c'],['enn',24,'c'],['emm',24,'c'],['sc',25,'c'],['un',25,'v']];
+const LAB={L:'Leçon',M:'Modelage',E:'Entraînement',Ev:'Évaluation'};
+const S={code:true,aide:0,chunks:1,screen:'home',cal:0,sc:null,ev:false,week:1,kind:'syll',items:[],i:0,ans:'',maj:false,tries:0,fb:null,locked:false,phase:'write',reveal:false,results:[],tts:true};
+let best={};
+try{best=JSON.parse(localStorage.getItem('encodage-cp-seances-v1')||'{}')||{};}catch(e){best={};}
+function saveBest(){try{localStorage.setItem('encodage-cp-seances-v1',JSON.stringify(best));}catch(e){}}
+
+/* ---------- voix ---------- */
+let voice=null;
+function pickVoice(){
+  try{
+    const vs=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang));
+    const soft=/(denise|vivienne|eloise|élodie|elodie|am[ée]lie|audrey|julie|hortense|marie|aurelie|aurélie|google fran|siri|natural|neural)/i;
+    const score=v=>(soft.test(v.name)?4:0)+(/natural|neural|online/i.test(v.name)?3:0)+(/^fr[-_]FR/i.test(v.lang)?2:0)+(/male(?!.*female)|thomas|paul|henri|claude|mathieu|remy|rémy/i.test(v.name)?-5:0);
+    voice=vs.sort((a,b)=>score(b)-score(a))[0]||null;
+  }catch(e){voice=null;}
+}
+if('speechSynthesis' in window){pickVoice();try{speechSynthesis.onvoiceschanged=pickVoice;}catch(e){}}else{S.tts=false;}
+function say(text,rate){
+  if(!S.tts)return;
+  clearTimeout(seqTimer);
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(dictPunct(text));
+    u.lang='fr-FR';if(voice)u.voice=voice;u.rate=rate||0.7;u.pitch=1.05;u.volume=0.95;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+function dictPunct(s){
+  if(S.kind!=='phrases')return s;
+  return s.replace(/\.\.\./g,' points de suspension ').replace(/\?/g,' point d\u2019interrogation ').replace(/!/g,' point d\u2019exclamation ').replace(/;/g,' point-virgule ').replace(/:/g,' deux points ').replace(/,/g,' virgule ').replace(/\./g,' point ').replace(/\s+/g,' ').trim();
+}
+function chunkList(txt,n){
+  const w=txt.split(/\s+/).filter(Boolean);
+  n=Math.min(n,w.length);const out=[];let k=0;
+  for(let i=0;i<n;i++){const sz=Math.ceil((w.length-k)/(n-i));out.push(w.slice(k,k+sz).join(' '));k+=sz;}
+  return out;
+}
+const PLU_DET=['les','des','mes','tes','ses','ces','aux'],FEM_DET=['une','la','ma','ta','sa','cette','elle'];
+const RULES={mpb:['m devant p ou b','rc-mpb'],dbl:['lettres doubles','rc-dbl'],e:['e final','rc-e'],fem:['e du féminin','rc-fem'],plu:['s du pluriel','rc-plu']};
+function ruleMarks(txt){
+  const ch=[...txt],cls=ch.map(()=>null),used=new Set();
+  const re=/[\p{L}'\u2019]+/gu;let m,prev='';
+  const idx=[];let pos=0;
+  // positions en caractères (code points)
+  let off=0;const parts=txt.split(/([\p{L}'\u2019]+)/u);
+  parts.forEach((s,k)=>{
+    const len=[...s].length;
+    if(k%2===1){
+      const w=s.toLowerCase(),L=[...w];
+      for(let i=0;i<L.length-1;i++){
+        if(L[i]==='m'&&(L[i+1]==='p'||L[i+1]==='b')){cls[off+i]=cls[off+i+1]='mpb';used.add('mpb');}
+        else if(L[i]===L[i+1]&&/\p{L}/u.test(L[i])&&!cls[off+i]){cls[off+i]=cls[off+i+1]='dbl';used.add('dbl');}
+      }
+      const last=L.length-1;
+      if(L.length>2&&L[last]==='e'&&!cls[off+last]){
+        const k2=FEM_DET.includes(prev);cls[off+last]=k2?'fem':'e';used.add(k2?'fem':'e');
+      }
+      if(L.length>2&&L[last]==='s'&&PLU_DET.includes(prev)&&!cls[off+last]){cls[off+last]='plu';used.add('plu');}
+      prev=w;
+    }
+    off+=len;
+  });
+  return {ch,cls,used};
+}
+function codeHtml(txt){
+  if(!S.code)return esc(txt);
+  const {ch,cls}=ruleMarks(txt);let h='';
+  ch.forEach((c,i)=>{h+=cls[i]?'<span class="rc '+RULES[cls[i]][1]+'">'+esc(c)+'</span>':esc(c);});
+  return h;
+}
+function legend(txt){
+  if(!S.code)return '';
+  const {used}=ruleMarks(txt);if(!used.size)return '';
+  return '<div class="legend">'+[...used].map(k=>'<span class="rc '+RULES[k][1]+'">'+RULES[k][0]+'</span>').join('')+'</div>';
+}
+function dashes(target){
+  const n=[...S.ans].length;if(n>[...target].length)return '';
+  return [...target].slice(n).map(c=>/\p{L}/u.test(c)?'<i class="dsh"></i>':c===' '?'<i class="dsh gap"></i>':/['\u2019]/.test(c)?'<i class="dsh ap">\u0027</i>':'').join('');
+}
+function etiquettes(target){
+  const words=target.replace(/[.!?,:;]+/g,'').split(/\s+/).filter(Boolean);
+  const typed=S.ans.split(' ');
+  return '<div class="etiq" aria-hidden="true">'+words.map((w,i)=>'<span class="eti" style="min-width:calc(var(--F)*'+(0.45*Math.max(2,[...w].length)).toFixed(2)+')">'+esc(typed[i]||'')+'</span>').join('')+'</div>';
+}
+let seqTimer=null;
+function speakSeq(seq,rate){
+  if(!S.tts)return;
+  clearTimeout(seqTimer);
+  let i=0;
+  const go=()=>{
+    if(i>=seq.length)return;
+    try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(dictPunct(seq[i].t));u.lang='fr-FR';if(voice)u.voice=voice;u.rate=rate;u.pitch=1.05;
+      u.onend=()=>{const p=seq[i].p;i++;seqTimer=setTimeout(go,p);};speechSynthesis.speak(u);}catch(e){}
+  };
+  go();
+}
+function sayChunks(txt,rate){
+  speakSeq(chunkList(txt,S.chunks).map(c=>({t:c,p:1800})),rate||0.7);
+}
+function saySlow(txt,rate){
+  // articulation exagérée : mot par mot, pauses nettes, entre morceaux une pause plus longue
+  const groups=(S.kind==='phrases'&&S.chunks>1)?chunkList(txt,S.chunks):[txt];
+  const seq=[];
+  groups.forEach((g,gi)=>{
+    const ws=g.split(/\s+/).filter(Boolean);
+    ws.forEach((w,wi)=>seq.push({t:w,p:wi===ws.length-1?(gi===groups.length-1?0:2200):1100}));
+  });
+  if(S.kind!=='phrases'&&seq.length===1){seq.push({t:seq[0].t,p:0});seq[0].p=1400;}
+  speakSeq(seq,Math.min(rate,0.35));
+}
+function sayItem(rate){
+  const cur=S.items[S.i];if(!cur)return;
+  clearTimeout(seqTimer);
+  if(rate&&rate<=0.45)saySlow(cur.txt,rate);
+  else if(S.kind==='phrases'&&S.chunks>1)sayChunks(cur.txt,rate);
+  else say(cur.txt,rate||0.7);
+}
+/* ---------- données ---------- */
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function keyLetters(){
+  const set=new Set((PLAN.sounds[S.week-1].letters||'').split(''));
+  const cur=S.items[S.i];
+  if(cur){for(const c of cur.txt.toLowerCase()){if(/\p{L}/u.test(c))set.add(c);}}
+  const v=[...VOW].filter(c=>set.has(c));
+  const k=[...set].filter(c=>!VOW.includes(c)).sort((a,b)=>a.localeCompare(b,'fr'));
+  return {v,k};
+}
+function shortLab(l){return l==='L'?'Leçon':l==='M'?'Modelage':l==='Mission'?'Mission':l.startsWith('Ev')?'Évaluation '+l.slice(2):'Entraînement '+l.slice(1);}
+function seTitle(){const s=S.sc;return s?shortLab(s.lab)+' · '+PLAN.sounds[s.n-1].sons:'';}
+const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+function dateFr(iso){const [y,m,d]=iso.split('-').map(Number);return 'lundi '+d+(d===1?'er':'')+' '+MOIS[m-1]+' '+y;}
+function todayCol(){
+  const now=new Date();const iso=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+  const cal=PLAN.cal;
+  for(let i=0;i<cal.length;i++){
+    const d0=new Date(cal[i]+'T00:00:00'),d1=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    const diff=Math.round((d1-d0)/86400000);
+    if(diff>=0&&diff<7)return i;
+    if(diff<0)return i;
+  }
+  return cal.length-1;
+}
+S.cal=todayCol();
+function cls(l){return l==='L'?'L':l==='M'?'M':l==='Mission'?'Mis':l.startsWith('Ev')?'Ev':'E';}
+/* ---------- correction ---------- */
+function norm(s){return s.normalize('NFC').toLowerCase().replace(/[’`]/g,"'").replace(/[.!?:;,]/g,'').replace(/\s+/g,' ').trim();}
+function diff(ans,target){
+  const a=[...norm(ans)],b=[...norm(target)];
+  const n=a.length,m=b.length;
+  const dp=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--){
+    dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  }
+  let i=0,j=0,html='',miss=0,extra=0;
+  while(i<n||j<m){
+    if(i<n&&j<m&&a[i]===b[j]){html+=esc(a[i]);i++;j++;}
+    else if(j<m&&(i>=n||dp[i][j+1]>=dp[i+1][j])){html+='<u class="miss">&nbsp;</u>';miss++;j++;}
+    else{html+='<s class="extra">'+esc(a[i])+'</s>';extra++;i++;}
+  }
+  return {html,miss,extra};
+}
+function softNotes(ans,target){
+  const notes=[];
+  const t=target.trim(),a=ans.trim();
+  if(/^\p{Lu}/u.test(t)&&!/^\p{Lu}/u.test(a))notes.push('la majuscule du début');
+  if(/[.!?]$/.test(t)&&!/[.!?]$/.test(a))notes.push('le point à la fin');
+  return notes;
+}
+
+/* ---------- actions ---------- */
+function setKind(){const c=S.items[S.i];S.kind=c?c.k:'syll';S.phase=S.kind==='coeur'?'look':'write';}
+function startSeance(n,col){
+  const s=PLAN.seances.find(x=>x.n===n&&x.col===col);
+  if(!s||!s.items.length)return;
+  S.sc=s;S.week=n;S.ev=s.lab.startsWith('Ev');
+  S.items=s.items.map(x=>({txt:x.txt,k:x.k}));
+  S.i=0;S.results=[];S.ans='';S.maj=false;S.tries=0;S.fb=null;S.locked=false;S.reveal=false;
+  setKind();S.screen='play';render();sayItem(0.7);
+}
+function startRedo(list){
+  S.items=list;S.i=0;S.results=[];S.ans='';S.maj=false;S.tries=0;S.fb=null;S.locked=false;S.reveal=false;
+  setKind();S.screen='play';render();sayItem(0.7);
+}
+function next(){
+  S.i++;
+  if(S.i>=S.items.length){finish();return;}
+  S.ans='';S.maj=false;S.tries=0;S.fb=null;S.locked=false;S.reveal=false;
+  setKind();render();sayItem(0.7);
+}
+function finish(){
+  S.results=S.results.filter(Boolean);
+  const good=S.results.filter(r=>r.ok1).length;
+  const k='c'+S.sc.col+'-n'+S.sc.n+'-'+S.sc.lab;
+  const pct=S.results.length?Math.round(100*good/S.results.length):0;
+  if(!best[k]||best[k]<pct){best[k]=pct;saveBest();}
+  S.screen='end';render();
+}
+function validate(){
+  if(S.locked||!S.ans.trim())return;
+  const cur=S.items[S.i];
+  const ok=norm(S.ans)===norm(cur.txt);
+  S.tries++;
+  if(ok){
+    const notes=softNotes(S.ans,cur.txt);
+    S.fb={type:'ok',notes};S.locked=true;
+    S.results[S.i]={txt:cur.txt,ok1:S.tries===1,ok:true};
+  }else if(S.tries<2&&!S.ev){
+    const d=diff(S.ans,cur.txt);
+    S.fb={type:'retry',d};
+  }else{
+    const d=diff(S.ans,cur.txt);
+    S.fb={type:'fail',d};S.locked=true;
+    S.results[S.i]={txt:cur.txt,ok1:false,ok:false};
+  }
+  render();
+}
+function addText(t){
+  if(S.locked||S.phase==='look'||S.ans.length>70)return;
+  let s=t;
+  if(S.maj){s=s.charAt(0).toUpperCase()+s.slice(1);S.maj=false;}
+  S.ans+=s;
+  render();
+}
+function backspace(){if(S.locked||S.phase==='look')return;S.ans=[...S.ans].slice(0,-1).join('');render();}
+
+function viewHome(){
+  const c=S.cal,cal=PLAN.cal;
+  const order={L:0,M:1,E:2,Ev:3,Mis:4};
+  const list=PLAN.seances.filter(s=>s.col===c).sort((a,b)=>order[cls(a.lab)]-order[cls(b.lab)]||a.n-b.n);
+  let h='<h1>Encodage <span class="cur">CP</span></h1>';
+  h+='<div class="wknav"><button class="tool sm" data-act="prev" aria-label="Semaine précédente"'+(c>0?'':' disabled')+'>◀</button><div class="wkt"><b>'+dateFr(cal[c])+'</b><small>semaine '+(c+1)+' sur '+cal.length+'</small></div><button class="tool sm" data-act="nextw" aria-label="Semaine suivante"'+(c<cal.length-1?'':' disabled')+'>▶</button><button class="tool sm" data-act="today" aria-label="Aujourd’hui">📅</button></div>';
+  if(!list.length)h+='<p class="note">Pas de dictée cette semaine.</p>';
+  h+='<div class="scs">'+list.map(s=>{
+    const k=cls(s.lab);const so=PLAN.sounds[s.n-1];
+    const prev=s.items.map(x=>x.txt).join(' · ');
+    const b=best['c'+s.col+'-n'+s.n+'-'+s.lab];
+    const star=b>=90?'★★★':b>=60?'★★':b!=null?'★':'';
+    if(k==='Mis')return '<div class="sc sc-Mis"><b>Mission</b><span>'+esc(so.sons)+' · tâche complexe, pas de dictée</span></div>';
+    return '<button class="sc sc-'+k+'" data-act="go" data-n="'+s.n+'" data-c="'+s.col+'"><b>'+shortLab(s.lab)+'</b><em>'+esc(so.sons)+'</em><span>'+esc(prev)+'</span>'+(star?'<i class="st">'+star+'</i>':'')+'</button>';
+  }).join('')+'</div>';
+  h+='<p class="note">Chaque carte reprend la case du tableau de répartition. En évaluation, pas d’aide et un seul essai. Les étoiles restent sur cet appareil.</p>';
+  return h;
+}
+function keyBtn(txt,cls,extra){
+  const shown=S.maj?txt.charAt(0).toUpperCase()+txt.slice(1):txt;
+  return '<button class="key '+cls+'" data-act="key" data-k="'+esc(txt)+'" aria-label="'+esc(txt)+'">'+esc(shown)+'</button>';
+}
+function viewPlay(){
+  const cur=S.items[S.i];
+  const dots=S.items.map((_,i)=>{
+    const r=S.results[i];
+    return '<button class="dot'+(i===S.i?' now':'')+(r?(r.ok1?' ok':' ko'):'')+'" data-act="goto" data-i="'+i+'" aria-label="Aller à l\u2019exercice '+(i+1)+'"></button>';
+  }).join('');
+  let h='<div class="bar"><button class="back" data-act="home">← Retour</button><h2 class="title">'+seTitle()+'</h2><div class="dots" aria-label="Progression">'+dots+'</div></div>';
+  if(!S.tts)h+='<div class="fb retry">Pas de voix sur cet appareil. L’adulte dicte, et « Voir le modèle » l’aide.</div>';
+  const look=S.phase==='look';
+  h+='<div class="tools">';
+  if(S.tts)h+='<button class="tool big" data-act="say" data-r="0.7" aria-label="Écouter">🔊</button><button class="tool" data-act="say" data-r="0.4" aria-label="Écouter lentement">🐢</button>';
+  if(!look&&!S.ev)h+='<button class="tool'+(S.reveal?' on':'')+'" data-act="reveal" aria-label="'+(S.reveal?'Cacher le modèle':'Voir le modèle')+'">👁</button>';
+  h+='</div>';
+  if(S.tts&&S.kind==='phrases'&&!look){
+    h+='<div class="tools"><span class="tool sm" style="border-style:dashed" aria-label="Écouter en morceaux">✂️</span>'+[1,2,3,4].map(n=>'<button class="tool sm'+(S.chunks===n?' on':'')+'" data-act="chunks" data-n="'+n+'" aria-label="'+n+(n>1?' morceaux':' morceau')+'">'+n+'</button>').join('');
+    if(S.chunks>1){h+='<span class="sep"></span>'+chunkList(cur.txt,S.chunks).map((c,i)=>'<button class="tool sm big" data-act="chunk" data-i="'+i+'" aria-label="Morceau '+(i+1)+'">▶'+(i+1)+'</button>').join('');}
+    h+='</div>';
+  }
+  if(S.reveal&&!look&&!S.ev)h+='<p class="model">'+codeHtml(cur.txt)+'</p>'+legend(cur.txt);
+  if(look){
+    h+='<div class="paper"><div class="ans look">'+esc(cur.txt)+'</div></div>';
+    h+='<p class="note">Regarde bien le mot. Dis les lettres à voix basse. Puis cache-le et écris-le de mémoire.</p>';
+    h+='<div class="btns"><button class="key go" data-act="hide">Je cache le mot</button></div>';
+    return h;
+  }
+  if(!S.ev)h+='<div class="aidebar" role="group" aria-label="Aide">'+[['✕','Sans aide'],['▁▁','Tirets'],['▭','Étiquettes']].map((x,i)=>'<button class="tool sm'+(S.aide===i?' on':'')+'" data-act="aide" data-n="'+i+'" aria-label="'+x[1]+'">'+x[0]+'</button>').join('')+'<span class="sep"></span><button class="tool sm'+(S.code?' on':'')+'" data-act="code" aria-label="Codes couleur des règles">🎨</button></div>';
+  h+='<div class="paper"><div class="ans" aria-live="polite">'+esc(S.ans)+(S.locked?'':'<span class="caret"></span>')+(S.aide===1&&!S.ev&&!S.locked?dashes(cur.txt):'')+'</div></div>';
+  if(S.aide===2&&!S.ev&&!S.locked)h+=etiquettes(cur.txt);
+  if(S.fb){
+    if(S.fb.type==='ok'){
+      h+='<div class="fb ok">Bravo ! '+(S.tries>1?'Corrigé du deuxième coup.':'Du premier coup.')+
+         '<div class="cmp good">'+codeHtml(cur.txt)+'</div>'+legend(cur.txt)+
+         (S.fb.notes.length?'<small>Pense à : '+S.fb.notes.join(', ')+'.</small>':'')+'</div>';
+    }else{
+      const d=S.fb.d;
+      const parts=[];if(d.miss)parts.push(d.miss===1?'il manque 1 lettre':'il manque '+d.miss+' lettres');if(d.extra)parts.push(d.extra===1?'1 lettre est en trop ou fausse':d.extra+' lettres sont en trop ou fausses');
+      if(S.fb.type==='retry'){
+        h+='<div class="fb retry"><b>Presque !</b> Regarde tes lettres, puis corrige.<div class="cmp">'+d.html+'</div><small>'+parts.join(' ; ')+'.</small></div>';
+      }else{
+        h+='<div class="fb fail"><b>Voici le modèle.</b><div class="cmp">'+d.html+'</div><div class="cmp good">'+codeHtml(cur.txt)+'</div>'+legend(cur.txt)+'<small>On le retrouvera dans les mots à refaire.</small></div>';
+      }
+    }
+  }
+  if(S.locked){
+    h+='<div class="btns"><button class="key go" data-act="next">'+(S.i+1>=S.items.length?'Terminer':'Suivant →')+'</button></div>';
+    return h;
+  }
+  const {v,k}=keyLetters();
+  const needSpace=S.kind==='phrases'||/\s/.test(cur.txt);
+  const needApos=/['’]/.test(cur.txt);
+  const used=new Set([...cur.txt.toLowerCase()]);
+  h+='<div class="kb">';
+  h+='<div class="row" aria-label="Voyelles">'+v.map(c=>keyBtn(c,'v')).join('')+'</div>';
+  h+='<div class="row" aria-label="Consonnes">'+k.map(c=>keyBtn(c,'c')).join('')+'</div>';
+  const tiles=TILES.filter(t=>t[1]<=S.week);
+  if(tiles.length)h+='<div class="row" aria-label="Graphèmes">'+tiles.map(t=>keyBtn(t[0],(t[2]==='v'?'v':'c')+' g')).join('')+'</div>';
+  h+='<div class="row">';
+  h+='<button class="key fn'+(S.maj?' on':'')+'" data-act="maj">⇧ Maj</button>';
+  if(needSpace)h+='<button class="key fn wide" data-act="key" data-k=" ">espace</button>';
+  if(needApos)h+='<button class="key fn" data-act="key" data-k="&#39;">&#39;</button>';
+  if(S.kind==='phrases')h+=['.',',','!','?',':'].map(p=>'<button class="key fn" data-act="key" data-k="'+p+'">'+p+'</button>').join('');
+  h+='<button class="key fn" data-act="back" aria-label="Effacer">⌫</button>';
+  h+='</div>';
+  h+='<div class="row"><button class="key go" data-act="ok"'+(S.ans.trim()?'':' disabled')+'>'+(S.fb&&S.fb.type==='retry'?'Corriger ✓':'Valider ✓')+'</button></div>';
+  h+='</div>';
+  return h;
+}
+function viewEnd(){
+  const good=S.results.filter(r=>r.ok1).length,tot=S.results.length;
+  const ratio=tot?good/tot:0;
+  const stars=ratio>=0.9?3:ratio>=0.6?2:1;
+  const missed=S.results.filter(r=>!r.ok1);
+  return '<div class="end"><h2 class="title big">'+(stars===3?'Superbe !':stars===2?'Bien joué !':'Continue, tu progresses !')+'</h2>'+
+   '<p class="sub">'+esc(seTitle())+'</p>'+
+   '<div class="stars" aria-label="'+stars+' étoiles">'+'★'.repeat(stars)+'<span style="opacity:.25">'+'★'.repeat(3-stars)+'</span></div>'+
+   '<p class="big">'+good+' sur '+tot+' du premier coup</p>'+
+   '<div class="list">'+S.results.map(r=>'<span class="chip'+(r.ok1?' ok':'')+'">'+esc(r.txt)+'</span>').join('')+'</div>'+
+   '<div class="btns">'+
+    (missed.length?'<button class="tool big" data-act="redo">Refaire les ratés ('+missed.length+')</button>':'')+
+    '<button class="tool" data-act="again">Rejouer</button>'+
+    '<button class="tool" data-act="home">Retour à la semaine</button></div></div>';
+}
+function render(){
+  const app=document.getElementById('app');
+  app.innerHTML=S.screen==='home'?viewHome():S.screen==='play'?viewPlay():viewEnd();
+  window.scrollTo(0,0);
+}
+
+/* ---------- événements ---------- */
+document.getElementById('app').addEventListener('click',function(e){
+  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
+  const a=b.dataset.act;
+  if(a==='go'){startSeance(+b.dataset.n,+b.dataset.c);}
+  else if(a==='prev'){S.cal=Math.max(0,S.cal-1);render();}
+  else if(a==='nextw'){S.cal=Math.min(PLAN.cal.length-1,S.cal+1);render();}
+  else if(a==='today'){S.cal=todayCol();render();}
+  else if(a==='home'){S.screen='home';render();}
+  else if(a==='say'){sayItem(+b.dataset.r);}
+  else if(a==='goto'){const i=+b.dataset.i;if(i!==S.i){S.i=i;S.ans='';S.maj=false;S.tries=0;S.fb=null;S.locked=false;S.reveal=false;setKind();render();sayItem(0.7);}}
+  else if(a==='code'){S.code=!S.code;render();}
+  else if(a==='aide'){S.aide=+b.dataset.n;render();}
+  else if(a==='chunks'){S.chunks=+b.dataset.n;render();sayItem(0.7);}
+  else if(a==='chunk'){clearTimeout(seqTimer);say(chunkList(S.items[S.i].txt,S.chunks)[+b.dataset.i],0.6);}
+  else if(a==='reveal'){S.reveal=!S.reveal;render();}
+  else if(a==='hide'){S.phase='write';S.ans='';render();}
+  else if(a==='key'){addText(b.dataset.k);}
+  else if(a==='maj'){S.maj=!S.maj;render();}
+  else if(a==='back'){backspace();}
+  else if(a==='ok'){validate();}
+  else if(a==='next'){next();}
+  else if(a==='again'){startSeance(S.sc.n,S.sc.col);}
+  else if(a==='redo'){startRedo(S.results.filter(r=>!r.ok1).map(r=>{const o=S.sc.items.find(x=>x.txt===r.txt);return {txt:r.txt,k:o?o.k:'mots'};}));}
+});
+document.addEventListener('keydown',function(e){
+  if(S.screen!=='play'||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='Enter'){e.preventDefault();if(S.locked)next();else validate();return;}
+  if(S.phase==='look')return;
+  if(e.key==='Backspace'){e.preventDefault();backspace();return;}
+  if(e.key.length===1&&/^[\p{L}' .,!?:;’-]$/u.test(e.key)){
+    e.preventDefault();
+    S.maj=false;
+    if(S.locked||S.ans.length>70)return;
+    S.ans+=e.key;render();
+  }
+});
+render();
+</script>
+</body>
+</html>
